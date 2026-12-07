@@ -9,7 +9,7 @@ const readVersion = () => JSON.parse( readFileSync( new URL( './package.json', i
 process.env.VITE_APP_VERSION = readVersion();
 
 const versionFile = () => ( {
-	name: 'water-wars-version',
+	name: 'water-tug-version',
 	// dev server: always the current package.json (bump it to test the update prompt without a restart)
 	configureServer( server ) {
 
@@ -38,9 +38,9 @@ const versionFile = () => ( {
 } );
 
 export default defineConfig( {
-	// relative asset paths: the build runs from any sub-path (GitHub Pages serves it under /water-wars/)
+	// relative asset paths: the build runs from any sub-path (GitHub Pages serves it under its repository's sub-path)
 	base: './',
 	plugins: [ versionFile() ],
 	build: { target: 'esnext', chunkSizeWarningLimit: 4000 },
-	server: { port: 5188, strictPort: true, host: '127.0.0.1' },
+	server: { port: 5190, strictPort: true, host: '127.0.0.1' },
 } );

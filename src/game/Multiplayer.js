@@ -4,15 +4,13 @@ import { BOATS } from './BoatCatalog.js';
 import { createBoatMesh } from './Boats.js';
 import * as U from './Units.js';
 
-// Open-world multiplayer (Water Wars). "Multiplayer" on the start screen joins one shared open sea with
+// Open-world multiplayer (from Water Wars). "Multiplayer" on the start screen joins one shared open sea with
 // everyone else playing it. Peer-to-peer: players find each other through public Nostr relays (the
 // Trystero library) and then talk directly over WebRTC, so it runs on the static site with no game
-// server. Each player sends their boat's pose ~10 times a second, plus their shots; everyone draws the
-// others' boats (their own boat model) with name tags and minimap dots, and their tracers and shells.
-// No PvP: other players' shots can't hurt you. The NPC boats, the fish and the giants stay each
-// player's own.
+// server. Each player sends their tug's pose ~10 times a second; everyone draws the others' boats (their
+// own boat model) with name tags and minimap dots. The vessels, the tows and the fish stay each player's own.
 
-const APP_ID = 'water-wars-open-sea-v1';
+const APP_ID = 'water-tug-open-sea-v1'; // (its own room: never mixes with Water Wars players)
 // The Nostr relays players meet on. Trystero's built-in pick for this app id had only 2 of 5 relays
 // working (dead, auth-only or refusing the event kind), so friends often never found each other.
 // These were tested (Nov 2026) to accept and deliver the game's ephemeral events; all are used at once.
@@ -189,7 +187,7 @@ export class Multiplayer {
 		this.name = ( name || '' ).trim() || `Captain ${ Math.floor( 1000 + Math.random() * 9000 ) }`;
 		try {
 
-			localStorage.setItem( 'waterwars.name', this.name );
+			localStorage.setItem( 'watertug.name', this.name );
 
 		} catch ( e ) { /* no storage */ }
 
@@ -203,9 +201,7 @@ export class Multiplayer {
 			const room = this.room = joinRoom( { appId: APP_ID, relayUrls: RELAYS, rtcConfig: { iceServers: ICE_SERVERS.concat( TURN_SERVERS ) } }, ROOM );
 			this.joinedAt = performance.now();
 			const [ sendState, getState ] = room.makeAction( 'state' );
-			const [ sendShot, getShot ] = room.makeAction( 'shot' );
 			this.sendStateFn = sendState;
-			this.sendShotFn = sendShot;
 			room.onPeerJoin( ( id ) => {
 
 				this.peer( id );
@@ -223,11 +219,9 @@ export class Multiplayer {
 				const p = this.peer( id );
 				const first = ! p.has;
 				p.apply( d || {} );
-				if ( d && d.bd ) this.applyBossDamage( id, d.bd );
 				if ( first ) this.game.toast( `🌐 ${ p.name } sailed into the open sea`, 2600 );
 
 			} );
-			getShot( ( d, id ) => this.remoteShot( d, id ) );
 			this.active = true;
 			// the same weather and waves as everyone else online (src/game/Weather.js)
 			if ( this.game.weather ) this.game.weather.start();
@@ -349,72 +343,7 @@ export class Multiplayer {
 			m: app.player.mode,
 			w: this.heightAboveWater(),
 			t: Date.now(), // (the shared wave clock: lets a peer see how far apart the clocks are)
-			// our damage to this generation of the boss (1.14: src/game/combat/Boss.js): her health bar is what
-			// every captain's damage leaves, and the plunder is shared by it
-			bd: this.bossDamage(),
 		};
-
-	}
-
-	// our damage to each boss this generation: { id: [ gen, dmg ] } (null when we haven't hit one)
-	bossDamage() {
-
-		const c = this.game.combat;
-		if ( ! c || ! c.bosses ) return null;
-		let out = null;
-		for ( const B of c.bosses ) {
-
-			const s = B.netState();
-			if ( s ) ( out || ( out = {} ) )[ B.id ] = s;
-
-		}
-
-		return out;
-
-	}
-
-	applyBossDamage( id, bd ) {
-
-		const c = this.game.combat;
-		if ( ! c || ! c.bosses ) return;
-		// (a 1.14.0 peer sends the Iron Kraken's alone, as [ gen, dmg ])
-		if ( Array.isArray( bd ) ) bd = { kraken: bd };
-		if ( typeof bd !== 'object' ) return;
-		for ( const B of c.bosses ) if ( bd[ B.id ] ) B.remoteDamage( id, bd[ B.id ] );
-
-	}
-
-	// our own shots, so others see them (Combat calls this)
-	// extra: { gravity, life } of a shell (1.13.3: straight cannon shells)
-	shot( kind, from, vel, splash = 0, extra = null ) {
-
-		if ( ! this.active || ! this.sendShotFn || ! this.peers.size ) return;
-		// machine guns fire 10-25 times a second: send at most ~12 shots a second
-		const now = performance.now();
-		if ( kind === 'bullet' && now - ( this._shotT || 0 ) < 80 ) return;
-		this._shotT = now;
-		try {
-
-			this.sendShotFn( { k: kind, f: from.toArray().map( ( v ) => +v.toFixed( 2 ) ), v: vel.toArray().map( ( v ) => +v.toFixed( 2 ) ), s: splash, ...( extra ? { g: extra.gravity, l: +( extra.life || 0 ).toFixed( 2 ) } : {} ) } );
-
-		} catch ( e ) { /* ignore */ }
-
-	}
-
-	// another player's shot: drawn and heard, but harmless to us (no PvP)
-	remoteShot( d, id ) {
-
-		if ( ! d || ! Array.isArray( d.f ) || ! Array.isArray( d.v ) || ! this.peers.has( id ) ) return;
-		const combat = this.game.combat;
-		const from = new Vector3().fromArray( d.f ), vel = new Vector3().fromArray( d.v );
-		if ( ! [ ...d.f, ...d.v ].every( Number.isFinite ) || from.distanceTo( this.app.camera.position ) > 900 ) return;
-		const shell = d.k === 'shell';
-		// (a shell from 1.13.3 on says it flies straight: g 0, and how long it flies before it bursts)
-		const g = Number.isFinite( d.g ) ? Math.max( 0, Math.min( 20, d.g ) ) : undefined;
-		const life = shell && Number.isFinite( d.l ) && d.l > 0 ? Math.min( 10, d.l ) : shell ? 10 : 1.4;
-		combat.fx.fire( { from, vel, dmg: 0, owner: 'remote', kind: shell ? 'shell' : 'bullet', splash: 0, life, gravity: g } );
-		combat.fx.muzzle( from, vel.clone().normalize(), shell );
-		combat.sfx.shot( from, shell ? 'cannon' : 'mg', 0.7 );
 
 	}
 

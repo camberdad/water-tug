@@ -25,8 +25,10 @@ import { DANGER_TIERS, dangerZoneAt } from './DangerZones.js';
   still kept on this device and the board shows them.
 */
 export const LEADERBOARD_CONFIG = {
-	// the Water Wars Firebase project's Realtime Database (Firebase console: Build > Realtime Database)
-	DATABASE_URL: 'https://water-wars-a96d2-default-rtdb.firebaseio.com',
+	// Water Tug: offline until it has a Firebase project of its own (the Water Wars database belongs to
+	// that game: its rules check Water Wars' fields, and a tug captain must not land on its board).
+	// Put a Realtime Database URL here to go online (Firebase console: Build > Realtime Database).
+	DATABASE_URL: '',
 	PATH: 'scores',
 	MAX_ENTRIES: 100, // the board shows (and reads) the top 100
 	MAX_MONEY: 1e11,
@@ -39,8 +41,8 @@ export const LEADERBOARD_CONFIG = {
 // (keys can't hold . $ # [ ] /; one key per name, as the board has always merged names case-blind)
 export const rowId = ( name ) => playerKey( name ).replace( /[^a-z0-9_-]/g, ( c ) => '~' + c.codePointAt( 0 ).toString( 16 ) );
 
-const LOCAL_KEY = 'waterwars.highscores';
-const TIME_KEY = 'waterwars.playtime';
+const LOCAL_KEY = 'watertug.highscores';
+const TIME_KEY = 'watertug.playtime';
 
 export const playerKey = ( name ) => String( name || 'Captain' ).trim().toLowerCase() || 'captain';
 const int = ( v, max = Infinity ) => Math.max( 0, Math.min( max, Math.floor( Number( v ) || 0 ) ) );
@@ -373,7 +375,7 @@ export function snapshotOf( state ) {
 		score: Math.round( state.earned || 0 ),
 		cash: Math.round( state.money || 0 ),
 		fish, species, giants,
-		pirates: int( state.pirate && state.pirate.piratesSunk ),
+		pirates: 0, // (Water Tug: no pirates; kept so the row's shape is unchanged)
 		furthest: int( state.furthest, 3 ),
 		boat: b ? b.name : '',
 	};
@@ -513,7 +515,7 @@ export class HighScores {
 
 			try {
 
-				return localStorage.getItem( 'waterwars.name' );
+				return localStorage.getItem( 'watertug.name' );
 
 			} catch ( e ) {
 
@@ -542,7 +544,7 @@ export class HighScores {
 		wrap.className = 'ww-hs-scroll';
 		const tbl = document.createElement( 'table' );
 		tbl.className = 'ww-hs-table';
-		tbl.innerHTML = '<thead><tr><th>#</th><th class="l">Captain</th><th>Earned</th><th>Fish</th><th>Pirates sunk</th><th>Giants</th><th class="l">Furthest</th><th class="l">Boat</th><th>Time at sea</th></tr></thead>';
+		tbl.innerHTML = '<thead><tr><th>#</th><th class="l">Captain</th><th>Earned</th><th>Fish</th><th class="l">Furthest</th><th class="l">Boat</th><th>Time at sea</th></tr></thead>';
 		const tb = document.createElement( 'tbody' );
 		scores.slice( 0, 100 ).forEach( ( r, i ) => {
 
@@ -554,8 +556,7 @@ export class HighScores {
 				[ ( r.active ? '● ' : '' ) + r.name, 'l name' ],
 				[ money( r.score ), 'money' ],
 				[ r.fish.toLocaleString( 'en-US' ) + ( r.species ? ` · ${ r.species } sp.` : '' ) ],
-				[ r.pirates.toLocaleString( 'en-US' ) ],
-				[ String( r.giants ) ],
+				// (Water Tug: no pirates or giants columns; the fields stay in the rows for the database rules)
 				[ TIER_LABEL[ r.furthest ] || '—', 'l tier' ],
 				[ r.boat || '—', 'l' ],
 				[ formatPlayedTime( r.timePlayed ) ],

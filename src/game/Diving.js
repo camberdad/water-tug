@@ -347,7 +347,7 @@ export class Diving {
 		this.log.found.push( w.id );
 		this.game.state.save();
 		this.mark( w );
-		const tierName = [ '', 'Coastal Waters', 'Open Sea', 'Deadwater' ][ w.tier ];
+		const tierName = [ '', 'Coastal Waters', 'Open Sea', 'Deep Water' ][ w.tier ];
 		this.game.toast( `⚓ ${ how === 'sonar' ? 'Your fish finder picked up a wreck' : 'A wreck' } ${ Math.round( - w.y ) } m down (${ tierName }) · marked on the minimap. Leave the helm, go over the side and dive (C)`, 5200 );
 
 	}
@@ -517,7 +517,7 @@ export class Diving {
 
 		if ( Math.hypot( b.position.x - p.position.x, b.position.z - p.position.z ) < 400 ) p.boardBoat();
 		game.toast( `😵 You ran out of air and blacked out · hauled back aboard${ fee ? ` · rescue $${ fee.toLocaleString() }` : '' }. Better scuba gear lets you stay down longer`, 4600 );
-		if ( game.combat && game.combat.hud ) game.combat.hud.hurt( 1 );
+		if ( game.ops && game.ops.hud ) game.ops.hud.hurt( 1 );
 
 	}
 
@@ -656,8 +656,8 @@ export class Diving {
 		// shoved back by the bite
 		const away = _v.copy( p.position ).sub( sh.pos ).setY( 0 );
 		if ( away.lengthSq() > 1e-4 ) p.velocity.addScaledVector( away.normalize(), 3 );
-		const combat = this.game.combat;
-		if ( combat && combat.hud ) combat.hud.hurt( 0.8 );
+		const ops = this.game.ops;
+		if ( ops && ops.hud ) ops.hud.hurt( 0.8 );
 		if ( this.app.audio && this.app.audio.fishSplash ) this.app.audio.fishSplash( p.position, 0.6 );
 		if ( ! this._bitTold ) {
 

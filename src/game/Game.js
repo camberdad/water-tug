@@ -13,8 +13,8 @@ import { BOATS } from './BoatCatalog.js';
 import { GameHUD } from './GameHUD.js';
 import { Minimap } from './Minimap.js';
 import { Guide } from './Guide.js';
-import { Combat } from './combat/Combat.js';
-import { Giants } from './Giants.js';
+import { TugOps } from './tug/TugOps.js';
+import { Towing } from './tug/Towing.js';
 import { Multiplayer } from './Multiplayer.js';
 import { SharedWeather } from './Weather.js';
 import { Trawl } from './Trawl.js';
@@ -67,10 +67,10 @@ export class Game {
 		this._tmp = new Vector3();
 		this.applyGear();
 		this.state.onChange( () => this.applyGear() );
-		// Water Wars: the other boats, guns, plunder and the wanted level
-		this.combat = new Combat( this );
-		// giant fish out at sea, harpooned from the stern and towed into a harbour
-		this.giants = new Giants( this );
+		// Water Tug: the tug (its hull, tow post and harbour services) and the towing (the towline, the
+		// vessels, hitching and casting off)
+		this.ops = new TugOps( this );
+		this.towing = new Towing( this );
 		// open-world multiplayer (joined from the start screen)
 		this.multiplayer = new Multiplayer( this );
 		// ...and its shared weather: every player online has the same sea and sky (1.13.4)
@@ -108,6 +108,7 @@ export class Game {
 
 		this.sternRods.layLines();
 		this.trawl.layLines();
+		this.towing.lateUpdate();
 
 	}
 
@@ -144,7 +145,7 @@ export class Game {
 		}
 
 		for ( const f of this.floods || [] ) f.scale = g.deckLights ? 1 : 0;
-		if ( this.combat ) this.combat.applyGear();
+		if ( this.ops ) this.ops.applyGear();
 
 	}
 
@@ -338,8 +339,8 @@ export class Game {
 		p.busy = rod.lineInWater || rod.state === 'windup';
 
 		this.updateBoat( dt );
-		this.combat.update( dt );
-		this.giants.update( dt );
+		this.ops.update( dt );
+		this.towing.update( dt );
 		this.multiplayer.update( dt );
 		this.weather.update( dt );
 		this.highScores.update( dt );
@@ -352,6 +353,7 @@ export class Game {
 		if ( ! p.prompt && can ) p.prompt = this.prompt();
 		this.sternRods.prompt();
 		this.trawl.prompt();
+		this.towing.prompt();
 
 		const aboard = p.mode === 'boat' || p.mode === 'deck';
 		// the catch card's live fish portrait (or one queued thumbnail)

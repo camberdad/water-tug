@@ -63,3 +63,10 @@ export function mph( ms ) {
 	return `${ num( ms * 2.23694, 1 ) } mph`;
 
 }
+
+// boat speed from m/s: "4.2 kn" (Water Tug: tows and the tug itself are measured in knots)
+export function kn( ms ) {
+
+	return `${ num( ms * 1.943844, 1 ) } kn`;
+
+}

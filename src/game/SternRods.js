@@ -128,14 +128,14 @@ export class SternRods {
 	// the holders sit on the stern of whichever boat is in use (the mounts follow bought boats)
 	place() {
 
-		const combat = this.game.combat;
+		const ops = this.game.ops;
 		if ( ! combat || ! this.holders.length ) return;
-		const spots = holderSpots( this.holders.length, combat.mounts.stern, combat.hitHalf.x );
+		const spots = holderSpots( this.holders.length, ops.mounts.stern, ops.hitHalf.x );
 		this.holders.forEach( ( h, i ) => {
 
 			const s = spots[ i ];
 			h.side = s.side;
-			h.group.position.set( s.x, combat.mounts.stern.y + 0.1, s.z );
+			h.group.position.set( s.x, ops.mounts.stern.y + 0.1, s.z );
 			// leaning aft and a little outboard, like rods in a trolling spread
 			h.baseRx = - 0.75;
 			h.baseRz = - Math.sign( s.x ) * 0.45;
@@ -169,7 +169,7 @@ export class SternRods {
 		this.sync();
 		if ( ! this.count ) return;
 		const app = this.app, game = this.game, p = app.player, b = app.boatCtl;
-		const aboard = ( p.mode === 'boat' || p.mode === 'deck' ) && ! ( game.combat && game.combat.dead );
+		const aboard = ( p.mode === 'boat' || p.mode === 'deck' ) && ! ( game.ops && game.ops.dead );
 		const speed = Math.hypot( b.velocity.x, b.velocity.z );
 		// out after SET_DELAY below SET_SPEED, in again only above MAX_SPEED (a drifting boat that hovers
 		// near one speed doesn't flick the lines in and out)
@@ -266,7 +266,7 @@ export class SternRods {
 			if ( ! this._closeTold ) {
 
 				this._closeTold = true;
-				game.toast( 'Stern lines are out · they only get bites in the Open Sea (tier 2) and the Deadwater (tier 3)', 3600 );
+				game.toast( 'Stern lines are out · they only get bites in the Open Sea (tier 2) and Deep Water (tier 3)', 3600 );
 
 			}
 
@@ -305,17 +305,10 @@ export class SternRods {
 
 		}
 
-		if ( game.giants && game.giants.target && p.mode === 'boat' ) {
-
-			game.toast( 'Not while a giant is on the tether', 1600 );
-			return false;
-
-		}
-
 		if ( p.mode === 'boat' ) p.leaveHelm();
 		if ( p.mode !== 'deck' ) return false;
 		// step to the stern, facing aft over the transom where the fish is
-		const sz = game.combat.mounts.stern.z + 0.9;
+		const sz = game.ops.mounts.stern.z + 0.9;
 		const floor = p.deckGroundAt ? p.deckGroundAt( 0, sz, 6 ) : - Infinity;
 		if ( Number.isFinite( floor ) ) {
 

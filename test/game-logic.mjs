@@ -6,9 +6,6 @@ import { CatchMinigame } from '../src/game/CatchMinigame.js';
 import { GameState } from '../src/game/GameState.js';
 import { gearStats, defaultUpgrades, UPGRADES, FUEL_PRICE, fuelBurn, isBoatTrack, CATEGORIES } from '../src/game/Gear.js';
 import { BOATS, berthX } from '../src/game/BoatCatalog.js';
-import { BOSS, BOSSES, BOSS_MODEL, bossPose, bossGen, bossPayout } from '../src/game/combat/Boss.js';
-import { MissileBattery } from '../src/game/combat/Missiles.js';
-import { Leviathan, LEVIATHAN, leviathanPose, isNight, tentacleJoints, slamHits } from '../src/game/combat/Leviathan.js';
 import { rollNetItem, PROTECTED, TRAWL_IDS, protectedLeft, followRope, NET_DRAG, TOW_MAX } from '../src/game/Trawl.js';
 import { dangerZoneAt, DANGER_ZONES } from '../src/game/DangerZones.js';
 import { BoatController } from '../src/player/BoatController.js';
@@ -16,7 +13,9 @@ import { BoatModel } from '../src/world/BoatModel.js';
 import { TerrainData } from '../src/world/TerrainData.js';
 import { placeWrecks, rollLoot, breathe, WRECK_PLAN, LOOT, MAP_MUL } from '../src/game/Diving.js';
 import { Vector3, Group } from '../src/engine/index.js';
-import { hullOutline, placeOutline, hullContact } from '../src/game/combat/HullContact.js';
+import { hullOutline, placeOutline, hullContact } from '../src/game/tug/HullContact.js';
+import { Hull2D, TowlineModel, lineSag, contact } from '../src/game/tug/TowPhysics.js';
+import { VESSEL_TYPES, VESSEL_IDS, TOWLINE } from '../src/game/tug/VesselTypes.js';
 import { weatherAt, spellKind, WEATHER, WEATHER_KEYS, SPELL_S, spectrumChanged, SharedWeather } from '../src/game/Weather.js';
 import { Leaderboard, sanitize, oneRunPerPlayer, snapshotOf, LEADERBOARD_CONFIG, rowId } from '../src/game/HighScores.js';
 import { AUDIO_GROUPS, AUDIO_BUSES, AUDIO_DEFAULTS, AUDIO_KEY, loadAudioSettings, saveAudioSettings, applyAudio, readAudio } from '../src/audio/AudioSettings.js';
@@ -204,7 +203,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	ok( st.buy( 'fishFinder' ) && st.stats.finder === true && st.buy( 'fishFinder' ) === null, 'fish finder: one level' );
 
 }
-// ---- Water Wars: hull, repairs, shells, armour, wanted level and the pirate record survive a save
+// ---- Water Wars: hull, repairs and armour survive a save
 {
 
 	const m = new Map();
@@ -214,14 +213,13 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	ok( st.repair() === 20 && st.money === 0 && st.hullHP === 90, 'repairs stop when the money runs out' );
 	st.money = 1000;
 	ok( st.buy( 'armor' ) && st.stats.hullHP === 160 && st.hullHP === 150, 'new armour adds its points to a damaged hull' );
-	ok( st.stats.canRateMul === 1 && UPGRADES.locker.levels.every( ( l ) => l.canRateMul >= 1 ), 'the cannon loader speeds up the (unlimited) cannon' );
 	st.heal( 1000 );
 	ok( st.hull === null && st.hullHP === 160, 'healing past full clears the damage' );
-	st.wanted = 3;
-	st.pirate.piratesSunk = 2;
 	st.save();
 	const st2 = new GameState( { getItem: ( k ) => m.get( k ) ?? null, setItem: () => {} } );
-	ok( st2.load() && st2.wanted === 3 && st2.pirate.piratesSunk === 2 && st2.upgrades.armor === 1, 'combat state round-trips through the save' );
+	ok( st2.load() && st2.upgrades.armor === 1 && st2.hullHP === 160, 'the hull and its armour round-trip through the save' );
+	ok( ! Object.keys( UPGRADES ).some( ( k ) => [ 'gun', 'cooling', 'targeting', 'cannon', 'harpoon', 'locker', 'salvage' ].includes( k ) ) && ! CATEGORIES.some( ( c ) => c.id === 'weapons' ), 'Water Tug: no weapons, harpoon or plunder gear in the shop' );
+	ok( ! ( 'wanted' in st2 ) && ! ( 'shells' in st2 ) && ! ( 'pirate' in st2 ) && ! /wanted|shells|pirate/.test( m.get( 'watertug.save.v1' ) ), 'Water Tug: no wanted level, shells or pirate record in the save' );
 	ok( Object.values( UPGRADES ).every( ( t ) => CATEGORIES.some( ( c ) => c.id === t.cat ) && t.levels[ 0 ].cost === 0 ), 'every upgrade track has a shop tab and a free first level' );
 
 }
@@ -292,14 +290,14 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 // ---- Water Wars 1.4: more tiers and new upgrade tracks
 {
 
-	const longer = [ 'line', 'reel', 'rod', 'armor', 'engine', 'hold', 'fuel', 'pumps', 'gun', 'cooling', 'cannon', 'locker' ];
+	const longer = [ 'line', 'reel', 'rod', 'armor', 'engine', 'hold', 'fuel', 'pumps' ];
 	ok( longer.every( ( k ) => UPGRADES[ k ].levels.length >= 6 ), 'every main track goes to at least 6 levels' );
-	ok( [ 'bait', 'chum', 'targeting', 'salvage' ].every( ( k ) => UPGRADES[ k ] && UPGRADES[ k ].levels[ 0 ].cost === 0 ), 'new tracks: bait, chum, targeting, salvage' );
+	ok( [ 'bait', 'chum' ].every( ( k ) => UPGRADES[ k ] && UPGRADES[ k ].levels[ 0 ].cost === 0 ), 'new tracks: bait, chum' );
 	ok( Object.values( UPGRADES ).every( ( t ) => t.levels.every( ( l, i ) => i === 0 || l.cost > t.levels[ i - 1 ].cost ) ), 'every track gets dearer level by level' );
 	const base = tierChances( habitatAt( spots.deep ) ), lucky = tierChances( habitatAt( spots.deep ), { luck: 2 } );
 	ok( lucky.legendary > base.legendary * 1.6 && lucky.rare > base.rare && lucky.common < base.common, 'better bait brings rarer fish' );
-	const g = gearStats( { ...defaultUpgrades(), bait: 4, chum: 3, targeting: 3, salvage: 3 } );
-	ok( g.luck === 2 && g.biteMul === 0.5 && g.aimMul === 0.3 && g.lootMul === 2, 'the new tracks feed the stats' );
+	const g = gearStats( { ...defaultUpgrades(), bait: 4, chum: 3 } );
+	ok( g.luck === 2 && g.biteMul === 0.5, 'the new tracks feed the stats' );
 
 }
 // ---- Water Wars 1.5: giant fish
@@ -317,7 +315,6 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	}
 
 	ok( rodGiant === 0, 'giants never bite on a rod' );
-	ok( UPGRADES.harpoon && UPGRADES.harpoon.levels.length >= 3 && ! gearStats( defaultUpgrades() ).harpoon && gearStats( { ...defaultUpgrades(), harpoon: 2 } ).harpRange > 50, 'the harpoon is an upgrade' );
 	const m = new Map();
 	const st = new GameState( { getItem: ( k ) => m.get( k ) ?? null, setItem: ( k, v ) => m.set( k, v ) } );
 	const big = st.addFish( 'leviathan', 20000 );
@@ -370,28 +367,28 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	const boat = new Vector3( 1.1, - 0.9, 0 ), swimmer = new Vector3( 1.1, - 0.9, 0 );
 	ok( col.resolveCapsule( boat, 0.25, 1.6, 0, true ) && boat.x >= 1.25 - 1e-9, 'a boat\'s hull is pushed off the fender line' );
 	ok( ! col.resolveCapsule( swimmer, 0.25, 1.6, 0 ) && swimmer.x === 1.1, 'a swimmer passes under the dock' );
-	const { densify, hullOutline } = await import( '../src/game/combat/HullContact.js' );
+	const { densify, hullOutline } = await import( '../src/game/tug/HullContact.js' );
 	const pts = densify( hullOutline( 2.3, 6.5 ), 0.7 );
 	let gap = 0;
 	for ( let i = 0; i < pts.length; i ++ ) gap = Math.max( gap, Math.hypot( pts[ i ][ 0 ] - pts[ ( i + 1 ) % pts.length ][ 0 ], pts[ i ][ 1 ] - pts[ ( i + 1 ) % pts.length ][ 1 ] ) );
 	ok( gap <= 0.7 + 1e-9 && pts.length > 30, 'a big hull is checked at points no more than 0.7 m apart' );
 
 }
-// ---- Water Wars 1.11: each boat has its own engine, armour, weapons and fittings
+// ---- Water Wars 1.11: each boat has its own engine, armour and fittings
 {
 
 	const m = new Map();
 	const st = new GameState( { getItem: ( k ) => m.get( k ) ?? null, setItem: ( k, v ) => m.set( k, v ) } );
 	st.money = 10000000;
-	st.buy( 'engine' ); st.buy( 'engine' ); st.buy( 'gun' ); st.buy( 'reel' ); st.buy( 'fishFinder' );
-	const lobster = { engine: st.upgrades.engine, gun: st.upgrades.gun, finder: st.stats.finder };
+	st.buy( 'engine' ); st.buy( 'engine' ); st.buy( 'pumps' ); st.buy( 'reel' ); st.buy( 'fishFinder' );
+	const lobster = { engine: st.upgrades.engine, pumps: st.upgrades.pumps, finder: st.stats.finder };
 	st.buyBoat( 'trawler' );
-	ok( st.upgrades.engine === 0 && st.upgrades.gun === 0 && ! st.stats.finder, 'a new boat starts with the basic engine, gun and fittings' );
+	ok( st.upgrades.engine === 0 && st.upgrades.pumps === 0 && ! st.stats.finder, 'a new boat starts with the basic engine, pumps and fittings' );
 	ok( st.upgrades.reel === 1, 'your tackle comes with you onto the new boat' );
 	st.buy( 'armor' );
 	ok( st.upgrades.armor === 1 && st.boatGear.trawler.armor === 1, 'an upgrade bought now is fitted to the trawler' );
 	st.useBoat( 'lobster' );
-	ok( st.upgrades.engine === lobster.engine && st.upgrades.gun === lobster.gun && st.stats.finder === lobster.finder && st.upgrades.armor === 0, 'back on the lobster boat: its own engine and gun, not the trawler\'s armour' );
+	ok( st.upgrades.engine === lobster.engine && st.upgrades.pumps === lobster.pumps && st.stats.finder === lobster.finder && st.upgrades.armor === 0, 'back on the lobster boat: its own engine and pumps, not the trawler\'s armour' );
 	st.useBoat( 'trawler' );
 	ok( st.upgrades.armor === 1 && st.upgrades.engine === 0, 'and the trawler keeps its own' );
 	ok( st.levelsFor( 'lobster' ).engine === lobster.engine && st.levelsFor( 'ship' ).engine === 0, 'the Boats tab can show each boat with its own gear' );
@@ -399,9 +396,9 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	ok( st2.load() && st2.boat === 'trawler' && st2.upgrades.armor === 1 && st2.boatGear.lobster.engine === lobster.engine, 'each boat\'s gear survives a save' );
 
 	// a save from before 1.11 (one set of upgrades for every boat): each boat you own keeps it
-	const old = new Map( [ [ 'waterwars.save.v1', JSON.stringify( { v: 1, money: 5, upgrades: { ...defaultUpgrades(), engine: 3, gun: 2, reel: 2 }, boat: 'trawler', boats: [ 'lobster', 'trawler' ] } ) ] ] );
+	const old = new Map( [ [ 'watertug.save.v1', JSON.stringify( { v: 1, money: 5, upgrades: { ...defaultUpgrades(), engine: 3, pumps: 2, reel: 2 }, boat: 'trawler', boats: [ 'lobster', 'trawler' ] } ) ] ] );
 	const st3 = new GameState( { getItem: ( k ) => old.get( k ) ?? null, setItem: () => {} } );
-	ok( st3.load() && st3.upgrades.engine === 3 && st3.boatGear.lobster.engine === 3 && st3.boatGear.trawler.gun === 2 && st3.upgrades.reel === 2, 'an old save: every boat you own keeps the upgrades you had' );
+	ok( st3.load() && st3.upgrades.engine === 3 && st3.boatGear.lobster.engine === 3 && st3.boatGear.trawler.pumps === 2 && st3.upgrades.reel === 2, 'an old save: every boat you own keeps the upgrades you had' );
 
 }
 // ---- Water Wars 1.8.3: fuel burns a little faster, in proportion to engine power
@@ -631,64 +628,6 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	ok( d <= 2 * L + 1e-6 && d > 2 * L * 0.9, 'the warps keep their length' );
 
 }
-// ---- 1.13.7: pirates only come for you when you are close, then chase you a while
-ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pirates notice you only close by (60-90 m), then follow you further' );
-// ---- 1.14: the boss of the Deadwater
-{
-
-	// she takes well over 45 s of the best guns in the game, fired without a miss
-	const gun = UPGRADES.gun.levels[ UPGRADES.gun.levels.length - 1 ];
-	const can = UPGRADES.cannon.levels[ UPGRADES.cannon.levels.length - 1 ];
-	const loader = UPGRADES.locker.levels[ UPGRADES.locker.levels.length - 1 ];
-	const dps = gun.gunDmg * gun.gunRate + can.canDmg * can.canRate * loader.canRateMul;
-	ok( BOSS.hp / dps > 45, `the boss takes ${ ( BOSS.hp / dps ).toFixed( 0 ) } s of non-stop fire from the best guns (${ Math.round( dps ) } dmg/s)` );
-	// her patrol: always in the Deadwater, the same for everyone at the same moment, moving smoothly
-	let inTier3 = true, maxStep = 0, prev = bossPose( 1.8e9 );
-	for ( let t = 1.8e9; t < 1.8e9 + 3600; t += 1 ) {
-
-		const p = bossPose( t );
-		const z = dangerZoneAt( p.x, p.z );
-		if ( ! z || z.tier !== 3 ) inTier3 = false;
-		maxStep = Math.max( maxStep, Math.hypot( p.x - prev.x, p.z - prev.z ) );
-		prev = p;
-
-	}
-
-	ok( inTier3 && maxStep < BOSS.speed * 1.01 && JSON.stringify( bossPose( 1.9e9 ) ) === JSON.stringify( bossPose( 1.9e9 ) ), 'the boss patrols the Deadwater on a course every player shares' );
-	const p0 = bossPose( 1.8e9 ), p1 = bossPose( 1.8e9 + 1 );
-	const heading = Math.atan2( p1.x - p0.x, p1.z - p0.z );
-	ok( Math.abs( Math.atan2( Math.sin( heading - p0.yaw ), Math.cos( heading - p0.yaw ) ) ) < 0.05, 'she points the way she sails' );
-	ok( bossGen( 0 ) === 0 && bossGen( BOSS.cycleS - 1 ) === 0 && bossGen( BOSS.cycleS ) === 1, 'a new generation of her every cycle' );
-	// the plunder
-	const solo = bossPayout( 85000, [] );
-	ok( solo.cash === BOSS.pool && solo.captains === 1, `alone, all the plunder is yours (${ solo.cash.toLocaleString() })` );
-	const a = bossPayout( 60000, [ 25000 ] ), b = bossPayout( 25000, [ 60000 ] );
-	ok( a.captains === 2 && Math.abs( a.cash + b.cash - BOSS.pool * 1.5 ) <= 200 && a.cash > b.cash && b.cash > 0, `two captains share a bigger pool by their damage (${ a.cash.toLocaleString() } and ${ b.cash.toLocaleString() })` );
-	ok( bossPayout( 0, [ 85000 ] ).cash === 0, 'no plunder for a captain who never hit her' );
-	ok( BOSS_MODEL.model === 'ship' && BOSS_MODEL.length > 30, 'she is a 34 m warship built on the fishing ship\'s hull' );
-
-}
-// ---- 1.15: the mini boss of the Open Sea; a bigger WaveCutter
-{
-
-	const M = BOSSES.corsair;
-	let inTier2 = true;
-	for ( let t = 1.8e9; t < 1.8e9 + 3600; t += 2 ) {
-
-		const p = bossPose( t, M );
-		const z = dangerZoneAt( p.x, p.z );
-		if ( ! z || z.tier !== 2 ) inTier2 = false;
-
-	}
-
-	ok( inTier2 && M.tier === 2, 'the Crimson Corsair patrols the Open Sea (tier 2)' );
-	const fire = ( b ) => b.mgs.length * b.mg.dmg * b.mg.rate + b.cannons.length * b.cannon.dmg * b.cannon.rate;
-	ok( M.hp >= 40000 && M.hp < BOSS.hp && M.pool < BOSS.pool && fire( M ) > 45 && fire( M ) < fire( BOSS ), `a mini boss: ${ M.hp.toLocaleString() } hp, ${ Math.round( fire( M ) ) } dmg/s of guns (the Kraken ${ Math.round( fire( BOSS ) ) }), a smaller prize` );
-	ok( bossPayout( M.hp, [], M.pool ).cash === 150000 && bossGen( M.cycleS * 3, M ) === 3, 'alone she pays $150,000; her own generations' );
-	ok( new Set( Object.values( BOSSES ).map( ( b ) => b.id ) ).size === Object.keys( BOSSES ).length && BOSSES.kraken === BOSS, 'every boss has its own id for the shared damage' );
-	ok( BOATS.wavecutter.length === 11.5 && Math.abs( BOATS.wavecutter.beam / BOATS.wavecutter.length - 2.46 / 8.5 ) < 0.002 && BOATS.wavecutter.hitHalf[ 2 ] > 5.5, 'the WaveCutter is 1.35x bigger (11.5 m), in proportion' );
-
-}
 // ---- 1.15.1: towing the trawl net can't run the boat physics away (it used to freeze the game)
 {
 
@@ -876,69 +815,6 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 	ok( net.tow * 1.944 > 11 && net.turned > free.turned * 0.85, `with the net out: ${ ( net.tow * 1.944 ).toFixed( 1 ) } kn, and it turns ${ net.turned.toFixed( 0 ) }° in 15 s with the wheel over (${ free.turned.toFixed( 0 ) }° without the net)` );
 
 }
-// ---- 1.17: the Black Tempest: a second boss in the Deadwater, with big slow homing missiles
-{
-
-	const T = BOSSES.tempest;
-	let inTier3 = true, nearKraken = Infinity;
-	for ( let t = 1.8e9; t < 1.8e9 + 3600; t += 2 ) {
-
-		const p = bossPose( t, T ), k = bossPose( t, BOSS );
-		const z = dangerZoneAt( p.x, p.z );
-		if ( ! z || z.tier !== 3 ) inTier3 = false;
-		nearKraken = Math.min( nearKraken, Math.hypot( p.x - k.x, p.z - k.z ) );
-
-	}
-
-	ok( inTier3 && T.tier === 3 && nearKraken > 1000, `the Black Tempest patrols her own stretch of the Deadwater (never within ${ Math.round( nearKraken ) } m of the Kraken)` );
-	ok( T.missile && T.missile.speed <= 18 && T.missile.dmg === 300 && T.missile.radius >= 10 && T.pool >= 1000000 && T.pool > BOSS.pool, 'her missiles are slow (35 kn) but hit for 300; sinking her pays $1,000,000, the biggest prize at sea' );
-	// a missile in flight: hits a boat that sits still, can be outrun by a fast one
-	const fire = ( boatSpeed, heading = 0, dodgeAt = 0 ) => {
-
-		let hurt = 0;
-		const scene = new Group(), group = new Group();
-		const boat = { position: new Vector3( 0, 0, 300 ), velocity: new Vector3( Math.sin( heading ) * boatSpeed, 0, Math.cos( heading ) * boatSpeed ), angular: new Vector3() };
-		const boss = { app: { scene, boatCtl: boat }, group, cfg: T, game: { toast() {} }, combat: { time: 0, sfx: { shot() {} }, damagePlayer( d ) { hurt += d; } } };
-		const bat = new MissileBattery( boss, T.missile, [ [ 0, 2, 0, 0 ] ] );
-		const fx = { muzzle() {}, explosion() {}, splash() {}, trail() {} };
-		const ctx = { fx, playerPos: boat.position, playerVel: boat.velocity, playerAboard: true, playerSafe: false, playerDead: false };
-		bat.launch( ctx );
-		let h = heading;
-		for ( let i = 0; i < 40 * 60 && bat.flying.length; i ++ ) {
-
-			// the dodge: hard over (29 deg/s) once the missile is dodgeAt metres off
-			if ( dodgeAt && bat.flying[ 0 ].pos.distanceTo( boat.position ) < dodgeAt ) h += 0.5 / 60;
-			boat.velocity.set( Math.sin( h ) * boatSpeed, 0, Math.cos( h ) * boatSpeed );
-			boat.position.addScaledVector( boat.velocity, 1 / 60 );
-			bat.update( 1 / 60, ctx, false, 300 );
-
-		}
-
-		return hurt;
-
-	};
-	const sitting = fire( 0 ), fleeing = fire( 30 ), crossing = fire( 5, Math.PI / 2 ), dodging = fire( 10, Math.PI / 2, 40 );
-	ok( sitting >= 299 && crossing > 100 && fleeing === 0 && dodging === 0, `a missile hits a boat that sits still (${ Math.round( sitting ) }) or crawls across its path (${ Math.round( crossing ) }), misses one that turns hard at 20 kn as it closes in, and can't catch one running at 58 kn` );
-	ok( Object.keys( BOSSES ).length === 3 && ! BOSSES.tempest.cannons.length && BOSSES.tempest.launchers.length === 2, 'three bosses; the Tempest fights with missiles and a machine gun' );
-	// the deck gun can shoot one down
-	{
-
-		const boat = { position: new Vector3( 0, 0, 300 ), velocity: new Vector3(), angular: new Vector3() };
-		const boss = { app: { scene: new Group(), boatCtl: boat }, group: new Group(), cfg: T, game: { toast() {} }, combat: { time: 0, sfx: { shot() {} }, damagePlayer() {} } };
-		const bat = new MissileBattery( boss, T.missile, [ [ 0, 2, 0, 0 ] ] );
-		const ctx = { fx: { muzzle() {}, explosion() {}, splash() {}, trail() {} }, playerPos: boat.position, playerVel: boat.velocity, playerAboard: true, playerSafe: false, playerDead: false };
-		bat.launch( ctx );
-		for ( let i = 0; i < 120; i ++ ) bat.update( 1 / 60, ctx, false, 300 );
-		const m = bat.flying[ 0 ];
-		const a = m.pos.clone().add( new Vector3( 20, 1, 0 ) ), b = m.pos.clone().add( new Vector3( - 20, - 1, 0 ) );
-		const hit = bat.intersect( a, b );
-		const miss = bat.intersect( a.clone().add( new Vector3( 0, 6, 0 ) ), b.clone().add( new Vector3( 0, 6, 0 ) ) );
-		const shot = hit && hit.m.damage( 10, true, ctx );
-		ok( hit && hit.m === m && ! miss && shot && bat.flying.length === 0, 'a shot through a missile hits it and brings it down; one 6 m over it misses' );
-
-	}
-
-}
 // ---- 1.18: in a heavy storm the deck stays above the water (the buoyancy spans the hull in use, rights
 // toward the wave surface and pushes back hard on a buried hull)
 {
@@ -1091,113 +967,13 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 	ok( st2.load() && st2.diving.found[ 0 ] === 'w1-0' && st2.diving.opened[ 'w1-0-c0' ] === 123 && st2.diving.maps[ 0 ].id === 'tx', 'wrecks found, chests opened and treasure maps are saved' );
 
 }
-// ---- 1.20: the Leviathan, a sea monster that rises in the Deadwater at night
-{
-
-	const L = LEVIATHAN;
-	const gun = UPGRADES.gun.levels[ UPGRADES.gun.levels.length - 1 ];
-	const can = UPGRADES.cannon.levels[ UPGRADES.cannon.levels.length - 1 ];
-	const loader = UPGRADES.locker.levels[ UPGRADES.locker.levels.length - 1 ];
-	const dps = gun.gunDmg * gun.gunRate + can.canDmg * can.canRate * loader.canRateMul;
-	const pools = Object.values( BOSSES ).map( ( b ) => b.pool );
-	ok( L.hp / dps > 60 && L.pool > Math.max( ...pools ), `the Leviathan: ${ L.hp.toLocaleString() } hp (${ Math.round( L.hp / dps ) } s of the best guns), the biggest prize at sea ($${ L.pool.toLocaleString() })` );
-	let inTier3 = true, apart = Infinity;
-	for ( let t = 1.8e9; t < 1.8e9 + 3600; t += 7 ) {
-
-		const p = leviathanPose( t );
-		const z = dangerZoneAt( p.x, p.z );
-		if ( ! z || z.tier !== 3 ) inTier3 = false;
-		for ( const b of Object.values( BOSSES ) ) {
-
-			const q = bossPose( t, b );
-			apart = Math.min( apart, Math.hypot( p.x - q.x, p.z - q.z ) );
-
-		}
-
-	}
-
-	ok( inTier3 && apart > 1000, `she roams the north of the Deadwater (never nearer than ${ Math.round( apart ) } m to another boss)` );
-	ok( isNight( 22 ) && isNight( 3 ) && ! isNight( 12 ) && ! isNight( 19 ) && ! isNight( 6 ) && ! isNight( NaN ), 'she rises only at night (19:30 to 05:30)' );
-	const base = new Vector3( 10, - 2, 20 ), len = L.segs * L.segLen;
-	const upright = tentacleJoints( base, 0, new Array( L.segs ).fill( 0 ) );
-	const flat = tentacleJoints( base, Math.PI / 2, [ Math.PI / 2, ...new Array( L.segs - 1 ).fill( 0 ) ] );
-	const tip = flat[ flat.length - 1 ];
-	ok( Math.abs( upright[ L.segs ].y - ( - 2 + len ) ) < 1e-6 && Math.abs( tip.x - ( 10 + len ) ) < 1e-6 && Math.abs( tip.y + 2 ) < 1e-6 && Math.abs( tip.z - 20 ) < 1e-6, `a tentacle is ${ len.toFixed( 1 )} m of jointed segments, bending toward what it faces` );
-	ok( slamHits( base, 0, { x: 10, z: 32 }, 1.6, 4 ) && ! slamHits( base, 0, { x: 18, z: 32 }, 1.6, 4 ) && ! slamHits( base, 0, { x: 10, z: 5 }, 1.6, 4 ) && ! slamHits( base, 0, { x: 10, z: 50 }, 1.6, 4 ), 'a slam lands on a boat under it, not one that has steered 8 m off its line (or is beyond it)' );
-	// a night with her: a boat lying still near her head
-	const scene = new Group();
-	let hurt = 0;
-	const boat = { position: new Vector3(), velocity: new Vector3(), getYaw: () => 0 };
-	const fx = { splash() {}, explosion() {}, hit() {}, burn() {}, smoulder() {} };
-	const settings = { timeOfDay: 23 };
-	const combat = {
-		app: { scene, settings, boatCtl: boat, query: { allocate: () => 0, setPoint() {}, cpuValid: false }, camera: { position: new Vector3() } },
-		game: { toast() {}, state: { pirate: { piratesSunk: 0, bounties: 0 }, earn() {} } },
-		time: 0, fx, sfx: { shot() {} }, hitHalf: new Vector3( 1.6, 1, 4 ), aboard: true,
-		damagePlayer( d ) { hurt += d; },
-	};
-	const lev = new Leviathan( combat );
-	let now = 1.9e9;
-	lev.clock = () => now;
-	const P = leviathanPose( now );
-	boat.position.set( P.x + 60, 0, P.z );
-	combat.app.camera.position.copy( boat.position );
-	const ctx = { fx, playerPos: boat.position, playerVel: boat.velocity, playerSpeed: 0, playerAboard: true, playerSafe: false, playerDead: false, playerZoneLoose: dangerZoneAt( boat.position.x, boat.position.z ) };
-	let maxUp = 0;
-	const run = ( s ) => {
-
-		for ( let i = 0; i < s * 30; i ++ ) {
-
-			now += 1 / 30;
-			combat.time += 1 / 30;
-			// (lying still where she found it: her head swims on, about 90 m in the fight)
-			boat.position.set( P.x + 60, 0, P.z );
-			boat.velocity.set( 0, 0, 0 );
-			lev.update( 1 / 30, ctx );
-			maxUp = Math.max( maxUp, lev.tentacles.filter( ( t ) => t.up && t.state !== 'sink' ).length );
-
-		}
-
-	};
-
-	run( 40 );
-	// (about 40 hp/s to a boat that never moves: like the Kraken's guns, and a battleship-plated hull lasts
-	// a fight; a boat that steers out from under the slams takes far less)
-	ok( lev.alive && lev.hunting && maxUp >= 3 && hurt > 600 && hurt < 2200, `at night she surfaces and hunts a boat close by: ${ maxUp } tentacles up round it, ${ Math.round( hurt ) } damage in 40 s to a boat that never moved` );
-	// shoot a tentacle: the shot hits it, it's cut and sinks, and it all counts against her
-	const tt = lev.tentacles.find( ( t ) => t.state === 'sway' || t.state === 'lift' || t.state === 'rear' );
-	let cut = false, t0 = - 1;
-	if ( tt ) {
-
-		const j = tt.joints[ 4 ];
-		// (a short shot: a long one could pass through another tentacle first)
-		t0 = lev.intersect( new Vector3( j.x - 3, j.y, j.z - 0.1 ), new Vector3( j.x + 3, j.y, j.z + 0.1 ) );
-		lev.damage( L.severHp + 10, true, ctx );
-		cut = tt.state === 'sink' && tt.cut;
-
-	}
-
-	ok( t0 > 0.15 && t0 < 0.85 && cut && lev.myDmg === L.severHp + 10 && lev.intersect( new Vector3( P.x, 50, P.z ), new Vector3( P.x + 1, 49, P.z ) ) < 0, `a shot through a tentacle hits it (at ${ t0.toFixed( 2 ) }); enough fire cuts it, and every hit hurts her` );
-	// sunrise: she dives, and the tentacles go with her
-	settings.timeOfDay = 7;
-	run( 12 );
-	ok( ! lev.alive && ! lev.hunting && lev.tentacles.every( ( t ) => ! t.up ) && lev.myDmg === L.severHp + 10, 'at sunrise she dives (keeping her wounds) and her tentacles sink' );
-	// her death: everyone who hurt her is paid
-	settings.timeOfDay = 1;
-	run( 8 );
-	let paid = 0;
-	combat.game.state.earn = ( c ) => { paid += c; };
-	lev.damage( L.hp, true, ctx );
-	ok( lev.state === 'sinking' && paid === L.pool, `killed alone she pays $${ paid.toLocaleString() }` );
-
-}
 // ---- 1.21: audio settings: a volume for each group of sounds, kept in the browser
 {
 
 	// saved and loaded; anything broken or missing falls back to the defaults
 	const m = new Map();
 	const store = { getItem: ( k ) => m.get( k ) ?? null, setItem: ( k, v ) => m.set( k, v ) };
-	saveAudioSettings( store, { master: 0.5, nature: 0.2, boat: 0, effects: 0.75, combat: 1, muted: true } );
+	saveAudioSettings( store, { master: 0.5, nature: 0.2, boat: 0, effects: 0.75, impacts: 1, muted: true } );
 	const back = loadAudioSettings( store );
 	m.set( AUDIO_KEY, '{"master":7,"boat":"loud","nature":-1}' );
 	const odd = loadAudioSettings( store );
@@ -1207,7 +983,7 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 		odd.master === 1 && odd.boat === AUDIO_DEFAULTS.boat && odd.nature === 0 && ! odd.muted &&
 		JSON.stringify( junk ) === JSON.stringify( AUDIO_DEFAULTS ) && JSON.stringify( loadAudioSettings( null ) ) === JSON.stringify( AUDIO_DEFAULTS ),
 	'audio settings are saved and loaded; out-of-range, wrong or broken ones fall back safely' );
-	ok( AUDIO_GROUPS[ 0 ].id === 'master' && AUDIO_BUSES.join() === 'nature,boat,effects,combat', `five volumes: ${ AUDIO_GROUPS.map( ( g ) => g.name ).join( ', ' ) }` );
+	ok( AUDIO_GROUPS[ 0 ].id === 'master' && AUDIO_BUSES.join() === 'nature,boat,effects,impacts', `five volumes: ${ AUDIO_GROUPS.map( ( g ) => g.name ).join( ', ' ) }` );
 
 	// the soundscape's graph, on a stand-in Web Audio context: every sound reaches the speakers through
 	// exactly one of the volume groups, and each group's volume sets its gain
@@ -1230,10 +1006,10 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 		createStereoPanner: () => node( 'stereo' ), createDynamicsCompressor: () => node( 'limiter' ),
 	};
 	const ss = new SoundScape( { baseUrl: '/' } );
-	applyAudio( ss, { master: 0.8, nature: 0.5, boat: 0.25, effects: 1, combat: 0 } );
+	applyAudio( ss, { master: 0.8, nature: 0.5, boat: 0.25, effects: 1, impacts: 0 } );
 	ss.ctx = ctx;
 	ss._build();
-	const groups = new Map( [ [ ss.busNature, 'nature' ], [ ss.natureDirect, 'nature' ], [ ss.underBed, 'nature' ], [ ss.busBoat, 'boat' ], [ ss.busFx, 'effects' ], [ ss.fxNear, 'effects' ], [ ss.near, 'combat' ] ] );
+	const groups = new Map( [ [ ss.busNature, 'nature' ], [ ss.natureDirect, 'nature' ], [ ss.underBed, 'nature' ], [ ss.busBoat, 'boat' ], [ ss.busFx, 'effects' ], [ ss.fxNear, 'effects' ], [ ss.near, 'impacts' ] ] );
 	// the groups a node's sound passes through on its way to the speakers
 	const via = ( n, seen = new Set() ) => {
 
@@ -1258,7 +1034,7 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 
 	}
 
-	for ( const [ n, g ] of [ [ ss.foot, 'effects' ], [ ss.boatSum, 'boat' ], [ ss.rod, 'effects' ], [ ss.near, 'combat' ], [ ss.fxNear, 'effects' ] ] ) {
+	for ( const [ n, g ] of [ [ ss.foot, 'effects' ], [ ss.boatSum, 'boat' ], [ ss.rod, 'effects' ], [ ss.near, 'impacts' ], [ ss.fxNear, 'effects' ] ] ) {
 
 		const paths = via( n );
 		if ( ! paths.length || ! paths.every( ( p ) => p.length === 1 && p[ 0 ] === g ) ) bad.push( `${ g }: ${ JSON.stringify( paths ) }` );
@@ -1267,9 +1043,9 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 
 	ok( ! bad.length, `every sound reaches the speakers through one volume group (beds, the boat, the rod, footsteps, guns)${ bad.length ? ': ' + bad.join( '; ' ) : '' }` );
 	const g0 = [ ss.master.gain.value, ss.busNature.gain.value, ss.busBoat.gain.value, ss.busFx.gain.value, ss.near.gain.value ];
-	ss.setBusVolume( 'combat', 1 );
+	ss.setBusVolume( 'impacts', 1 );
 	ss.setMuted( true );
-	ok( Math.abs( g0[ 0 ] - 0.64 ) < 1e-9 && g0[ 1 ] === 0.25 && g0[ 2 ] === 0.0625 && g0[ 3 ] === 1 && g0[ 4 ] === 0 && ss.near.gain.value === 1 && ss.master.gain.value === 0 && readAudio( ss ).combat === 1 && readAudio( ss ).muted,
+	ok( Math.abs( g0[ 0 ] - 0.64 ) < 1e-9 && g0[ 1 ] === 0.25 && g0[ 2 ] === 0.0625 && g0[ 3 ] === 1 && g0[ 4 ] === 0 && ss.near.gain.value === 1 && ss.master.gain.value === 0 && readAudio( ss ).impacts === 1 && readAudio( ss ).muted,
 	'each volume sets its group\'s gain (on the same taper as the master), and mute silences it all' );
 
 }
@@ -1348,12 +1124,15 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 		'no Home Screen web app: no manifest, no Apple Home Screen tags' );
 
 }
-// ---- 1.24.1: the touch buttons say what they do: Cast / Reel ashore, Fire / Cannon aboard
+// ---- 1.24.1: the touch buttons say what they do (Water Tug: Cast / Reel, the winch with a tow on)
 {
 
 	const s = ( o ) => { const L = buttonLabels( o ); return `${ L.action.label }/${ L.action.sub }|${ L.alt.label }/${ L.alt.sub }`; };
-	ok( s( {} ) === 'Cast/|Reel/' && s( { rod: true } ) === 'Cast/|Reel/' && s( { aboard: true } ) === 'Fire/|Cannon/Reel' && s( { aboard: true, rod: true } ) === 'Fire/Cast|Cannon/Reel',
-		'touch buttons: Cast and Reel ashore; aboard Fire (Cast under it once the rod is out) and Cannon (Reel under it)' );
+	ok( s( {} ) === 'Cast/|Reel/' && s( { rod: true } ) === 'Cast/|Reel/' && s( { aboard: true } ) === 'Cast/|Reel/' && s( { towing: true } ) === 'Cast/|Reel/' &&
+		s( { aboard: true, towing: true } ) === 'Heave/Q|Pay out/Z' && s( { aboard: true, towing: true, rod: true } ) === 'Cast/|Reel/',
+	'touch buttons: Cast and Reel; aboard with a tow on they work the winch (Heave Q, Pay out Z) unless the rod is out' );
+	const L = buttonLabels( { aboard: true, towing: true } );
+	ok( L.action.key === 'KeyQ' && L.alt.key === 'KeyZ' && ! buttonLabels( {} ).action.key, 'the winch buttons hold Q and Z; Cast and Reel stay the mouse buttons' );
 
 }
 // ---- 1.24.1: image textures fit a phone's GPU memory (an iPhone failed to load with them full size)
@@ -1409,6 +1188,192 @@ ok( DANGER_ZONES.every( ( z ) => z.aggro <= 90 && z.chase > z.aggro * 2 ), 'pira
 	again.finish();
 	ok( JSON.parse( m.get( LOAD_TIMES_KEY ) ).mobile.warmup1 === 30 && new LoadPlan( 'desktop', store ).expect.compile === TYPICAL.desktop.compile,
 		'blended with the last time (one slow load does not skew it for good), and kept apart per mode' );
+
+}
+// ---- Water Tug (Phase 1): the vessels a tug works with
+{
+
+	const models = new Set( [ 'ship', 'oldboat', 'sportfisher', 'trawler' ] );
+	ok( VESSEL_IDS.length >= 6 && VESSEL_IDS.every( ( id ) => {
+
+		const t = VESSEL_TYPES[ id ];
+		return t.id === id && [ 'barge', 'ship', 'disabled' ].includes( t.category ) && t.mass > 0 && t.ct > 0 && t.length > t.beam && t.names.length &&
+			Math.abs( t.tow.bow[ 2 ] ) < t.length / 2 && t.tow.bow[ 2 ] > 0 && t.tow.stern[ 2 ] < 0 && Math.abs( t.tow.stern[ 2 ] ) < t.length / 2 &&
+			( ! t.model || ( models.has( t.model.model ) && existsSync( new URL( `../public/models/boats/${ t.model.model }.json`, import.meta.url ) ) ) );
+
+	} ), 'every vessel type has a category, a mass, tow points fore and aft inside her hull, and a model that ships (or a procedural barge)' );
+	ok( [ 'barge', 'ship', 'disabled' ].every( ( c ) => VESSEL_IDS.some( ( id ) => VESSEL_TYPES[ id ].category === c ) ), 'barges, ships and broken-down boats' );
+	ok( VESSEL_TYPES.freighter.model.model === 'ship' && VESSEL_TYPES.launch.model.model === 'oldboat', 'the Iron Kraken\'s hull is the freighter, the Crimson Corsair\'s the launch' );
+	ok( VESSEL_TYPES.barge.mass > 30 * 3200 && VESSEL_TYPES.freighter.mass > VESSEL_TYPES.barge.mass, 'a loaded barge outweighs the lobster tug many times over; the freighter more' );
+
+}
+// ---- Water Tug (Phase 1): the towline
+{
+
+	const line = new TowlineModel( { ...TOWLINE, length: 20 } );
+	ok( line.step( 1 / 120, 0, 0, 0, 19, 0, 0, 0, 0, 5000, 200000 ) === 0 && line.tension === 0, 'slack: no pull' );
+	ok( line.step( 1 / 120, 0, 0, 0, 19, 0, 0, 0, - 3, 5000, 200000 ) === 0, 'a slack line never pushes, however fast the ends close' );
+	const T = line.step( 1 / 120, 0, 0, 0, 21, 0, 0, 0, 0, 5000, 200000 );
+	ok( Math.abs( T - TOWLINE.mbl / ( TOWLINE.stretchAtBreak * 20 ) ) < 1e-6 && line.nz === 1, 'stretched a metre: k = MBL / (strain at break x length), pulling the ends together' );
+	const short = new TowlineModel( { ...TOWLINE, length: 8 } ), long = new TowlineModel( { ...TOWLINE, length: 50 } );
+	ok( short.stiffness > long.stiffness * 5, 'a short line is stiff, a long one springy' );
+	// the winch heaves in, slows under load, stalls past its pull; pays out
+	const w = new TowlineModel( { ...TOWLINE, length: 30 } );
+	w.winch = 1;
+	for ( let i = 0; i < 120; i ++ ) w.step( 1 / 120, 0, 0, 0, 10, 0, 0, 0, 0, 5000, 200000 );
+	ok( Math.abs( w.length - ( 30 - TOWLINE.heaveRate ) ) < 1e-6, `slack, it heaves in at ${ TOWLINE.heaveRate } m/s` );
+	const stall = new TowlineModel( { ...TOWLINE, length: 20 } );
+	stall.winch = 1;
+	stall.step( 1 / 120, 0, 0, 0, 20 + 20 * TOWLINE.stretchAtBreak * 0.7, 0, 0, 0, 0, 5000, 200000 );
+	const before = stall.length;
+	stall.step( 1 / 120, 0, 0, 0, 20 + 20 * TOWLINE.stretchAtBreak * 0.7, 0, 0, 0, 0, 5000, 200000 );
+	ok( stall.length === before && stall.tension > TOWLINE.winchPull * TOWLINE.mbl, 'past its pull the winch stalls' );
+	w.winch = - 1;
+	const l0 = w.length;
+	w.step( 0.5, 0, 0, 0, 10, 0, 0, 0, 0, 5000, 200000 );
+	ok( Math.abs( w.length - l0 - TOWLINE.payRate * 0.5 ) < 1e-6, 'it pays out' );
+	w.winch = - 1;
+	for ( let i = 0; i < 100; i ++ ) w.step( 1, 0, 0, 0, 10, 0, 0, 0, 0, 5000, 200000 );
+	ok( w.length === TOWLINE.maxLength, 'never more than all of it' );
+	// parting: far past the breaking load at once, or past it for a moment
+	const snap = new TowlineModel( { ...TOWLINE, length: 10 } );
+	snap.step( 1 / 120, 0, 0, 0, 10 + 10 * TOWLINE.stretchAtBreak * 1.4, 0, 0, 0, 0, 5000, 200000 );
+	ok( snap.snapped && snap.step( 1 / 120, 0, 0, 0, 30, 0, 0, 0, 0, 5000, 200000 ) === 0, 'far past its breaking load it parts at once, and then pulls nothing' );
+	const hold = new TowlineModel( { ...TOWLINE, length: 10 } );
+	let n = 0;
+	while ( ! hold.snapped && n < 120 ) { hold.step( 1 / 120, 0, 0, 0, 10 + 10 * TOWLINE.stretchAtBreak * 1.05, 0, 0, 0, 0, 5000, 200000 ); n ++; }
+	ok( hold.snapped && n > 12 && n < 25, `a little past it, it holds for a moment, then parts (${ ( n / 120 ).toFixed( 2 ) } s)` );
+	ok( lineSag( 20, 20 ) === 0 && lineSag( 20, 24 ) > 5 && lineSag( 20, 24 ) < 6, 'a slack line hangs in a curve as long as the line paid out' );
+
+}
+// ---- Water Tug (Phase 1): towing with the real tug physics (BoatController substeps, Towing's coupling)
+{
+
+	const hullSamples = [];
+	for ( let i = 0; i < 4; i ++ ) for ( let j = 0; j < 8; j ++ ) hullSamples.push( { position: new Vector3( - 1.1 + i * 0.73, - 0.35, - 3.5 + j * 1.0 ), area: 0.72, bottomY: - 0.6 } );
+	const HOOK = new Vector3( 0, 1.4, - 3.1 ), LEVER = 0.45;
+	// the tug heading +z with a vessel dead astern on the line; script( t ) -> { throttle, steer }
+	const tow = ( typeId, { length = 25, gap = 3, mbl = TOWLINE.mbl, seconds = 60, v0 = 0, script = () => ( { throttle: 1 } ) } = {} ) => {
+
+		const model = { hydro: {}, hullSamples, propeller: new Vector3( 0, - 0.6, - 3.4 ), rudder: { z: - 3.7 }, group: new Group(), setThrottle() {}, setSteering() {}, setPropellerRPM() {} };
+		const q = { latency: 0.05, cpuValid: true, version: 0, resultTime: 0, cpu: new Float32Array( 512 ), resultInputs: new Float32Array( 512 ), count: 0,
+			allocate( n, k ) { const s = this.count; this.count += k; return s; }, setPoint( i, x, z ) { this.resultInputs[ i * 4 ] = x; this.resultInputs[ i * 4 + 1 ] = z; } };
+		const bc = new BoatController( { model, query: q, terrain: { heightAt: () => - 50 }, colliders: {} } );
+		bc.contacts = () => {};
+		bc.position.set( 0, 0, 0 );
+		bc.quaternion.identity();
+		bc.velocity.set( 0, 0, v0 );
+		bc.moored = false;
+		bc.driven = true;
+		const type = VESSEL_TYPES[ typeId ];
+		// Towing.pullPoint: the line is measured from, and pulls at, the tow post's place eased toward the middle
+		const pull = ( out ) => bc.toWorld( out.set( HOOK.x, bc.com.y, bc.com.z + ( HOOK.z - bc.com.z ) * LEVER ), out );
+		const body = new Hull2D( type, { x: 0, z: pull( new Vector3() ).z - ( length - gap ) - type.tow.bow[ 2 ], yaw: 0 } ); // gap: the slack
+		const line = new TowlineModel( { ...TOWLINE, mbl, length } );
+		const A = new Vector3(), com = new Vector3(), pB = { x: 0, z: 0 }, vB = { x: 0, z: 0 };
+		const ext = { f: new Vector3(), p: new Vector3() };
+		const tugM = bc.mass * ( 1 + bc.addedMass.z );
+		let steps = 0;
+		bc.preStep = ( h ) => {
+
+			steps ++;
+			pull( A );
+			body.toWorld( 0, type.tow.bow[ 2 ], pB );
+			const w = bc.angular, c = bc.toWorld( bc.com, com );
+			const vax = bc.velocity.x + w.y * ( A.z - c.z ) - w.z * ( A.y - c.y ), vaz = bc.velocity.z + w.x * ( A.y - c.y ) - w.y * ( A.x - c.x );
+			body.pointVel( pB.x, pB.z, vB );
+			const T = line.step( h, A.x, A.z, pB.x, pB.z, vax, vaz, vB.x, vB.z, tugM, body.massAlong( line.nx, line.nz ) );
+			if ( T > 0 ) {
+
+				ext.f.set( line.nx * T, 0, line.nz * T );
+				ext.p.copy( A );
+				bc.ext.push( ext );
+				body.addForceAt( - line.nx * T, - line.nz * T, pB.x, pB.z );
+
+			}
+
+			body.step( h, { groundAt: () => - 50 } );
+
+		};
+		let resets = 0, t = 0, peak = 0;
+		const reset = bc.reset.bind( bc );
+		bc.reset = () => { resets ++; reset(); };
+		const log = [];
+		for ( let i = 0; i < seconds * 60; i ++ ) {
+
+			q.version ++;
+			q.resultTime = t;
+			bc.queueQueries();
+			const s = script( t, bc );
+			bc.setInput( s.throttle, s.steer || 0, 1 / 60 );
+			bc.update( 1 / 60 );
+			peak = Math.max( peak, line.tension );
+			if ( i % 60 === 59 ) log.push( { t: t + 1 / 60, tug: bc.velocity.length(), tow: body.speed, T: line.tension, dist: line.dist, yaw: body.yaw, tugYaw: bc.getYaw() } );
+			t += 1 / 60;
+
+		}
+
+		return { bc, body, line, resets, peak, log, steps, finite: body.isFinite() && bc.isFinite() };
+
+	};
+
+	// a helmsman: steers for a heading (yaw rad) without overdoing it
+	const helm = ( bc, yaw ) => Math.max( - 1, Math.min( 1, Math.atan2( Math.sin( yaw - bc.getYaw() ), Math.cos( yaw - bc.getYaw() ) ) * 2.5 - bc.angular.y * 3 ) );
+	// a steady tow: the tug takes the strain, her pull gets a 230 t barge going, slowly, and the barge follows her
+	// round a 40 degree turn
+	const run = tow( 'barge', { seconds: 90, script: ( t, bc ) => ( { throttle: t < 60 ? Math.min( 1, t / 8 ) : 0, steer: helm( bc, t < 30 ? 0 : 0.7 ) } ) } );
+	const at = ( s ) => run.log[ Math.round( s ) - 1 ];
+	ok( run.steps > 90 * 110 && run.finite && run.resets === 0, `the line and the barge step with the tug's 120 Hz substeps (${ run.steps } steps, no resets)` );
+	ok( at( 10 ).tow > 0.3 && at( 10 ).tow < at( 30 ).tow && at( 30 ).tow > 1.2, `the pull gets her going, slowly: ${ at( 10 ).tow.toFixed( 2 ) } m/s after 10 s, ${ at( 30 ).tow.toFixed( 2 ) } after 30` );
+	ok( at( 30 ).T > 8000 && run.peak < TOWLINE.mbl * 0.75 && ! run.line.snapped, `a steady tow strains the line well within its breaking load (${ ( at( 30 ).T / 1000 ).toFixed( 1 ) } kN, peak ${ ( run.peak / 1000 ).toFixed( 1 ) } kN)` );
+	ok( Math.abs( at( 29 ).yaw ) < 0.05 && Math.abs( at( 60 ).yaw - 0.7 ) < 0.3 && Math.abs( at( 60 ).tugYaw - 0.7 ) < 0.2, `she follows the tug round the turn (tug ${ ( at( 60 ).tugYaw * 57.3 ).toFixed( 0 ) } deg, barge ${ ( at( 60 ).yaw * 57.3 ).toFixed( 0 ) } deg)` );
+	ok( at( 70 ).tow > at( 60 ).tow * 0.6 && at( 70 ).T < 500, `stop the tug and she carries her way: ${ at( 60 ).tow.toFixed( 2 ) } -> ${ at( 70 ).tow.toFixed( 2 ) } m/s ten seconds on, the line gone slack` );
+	// a light launch goes faster on the same pull
+	const launch = tow( 'launch', { seconds: 40, script: ( t, bc ) => ( { throttle: Math.min( 1, t / 8 ), steer: helm( bc, 0 ) } ) } );
+	ok( launch.log[ 39 ].tow > at( 40 ).tow * 1.5 && launch.finite && launch.resets === 0, `a 26 t launch tows far faster than the barge (${ launch.log[ 39 ].tow.toFixed( 2 ) } m/s)` );
+	// a snatch: a slack line yanked taut by a running tug parts a weak line; taking the strain gently never does
+	const snatch = tow( 'barge', { length: 24, gap: 8, v0: 6, mbl: 25000, seconds: 15, script: ( t, bc ) => ( { throttle: 1, steer: helm( bc, 0 ) } ) } );
+	ok( snatch.line.snapped && snatch.finite && snatch.resets === 0, `snatched taut at speed, a weak line parts (it saw ${ ( ( snatch.line.snapT || 0 ) / 1000 ).toFixed( 0 ) } kN)` );
+	const gentle = tow( 'barge', { length: 24, gap: 1, seconds: 30, script: ( t, bc ) => ( { throttle: Math.min( 1, t / 20 ), steer: helm( bc, 0 ) } ) } );
+	ok( ! gentle.line.snapped && gentle.peak < TOWLINE.mbl * 0.6 && gentle.log[ 29 ].tow > 0.4, `taking the strain gently, the stock line holds (peak ${ ( gentle.peak / 1000 ).toFixed( 1 ) } kN of ${ TOWLINE.mbl / 1000 })` );
+	// full ahead into 12 m of slack on a 20 m line parts the stock line; half ahead it holds; a long line rides it out
+	const snatchAt = ( length, throttle ) => tow( 'barge', { length, gap: 12, seconds: 10, script: ( t, bc ) => ( { throttle, steer: helm( bc, 0 ) } ) } );
+	const hard = snatchAt( 20, 1 ), half = snatchAt( 20, 0.5 ), long = snatchAt( 40, 1 );
+	ok( hard.line.snapped && hard.finite && hard.resets === 0, `full ahead into the slack parts the stock line (${ ( ( hard.line.snapT || 0 ) / 1000 ).toFixed( 0 ) } kN on ${ TOWLINE.mbl / 1000 })` );
+	ok( ! half.line.snapped && half.peak > gentle.peak, `half ahead the snatch is hard on the line, but it holds (${ ( half.peak / 1000 ).toFixed( 0 ) } kN)` );
+	ok( ! long.line.snapped && long.peak < hard.line.snapT, `a long line is springy: it rides out the same full-ahead snatch (${ ( long.peak / 1000 ).toFixed( 0 ) } kN on 40 m)` );
+	const ship = tow( 'freighter', { seconds: 30, script: ( t, bc ) => ( { throttle: t < 20 ? Math.min( 1, t / 8 ) : - 1, steer: helm( bc, 0 ) } ) } );
+	ok( ship.finite && ship.resets === 0 && ship.log[ 19 ].tow < at( 20 ).tow, `a 520 t freighter barely gathers way behind the small tug (${ ship.log[ 19 ].tow.toFixed( 2 ) } m/s after 20 s)` );
+
+}
+// ---- Water Tug (Phase 1): hulls on the water
+{
+
+	// a drifting hull comes to rest; a moored one stays put in the wind
+	const b = new Hull2D( VESSEL_TYPES.flat, { x: 0, z: 0 } );
+	b.vx = 2;
+	for ( let i = 0; i < 120 * 120; i ++ ) b.step( 1 / 120 );
+	ok( b.speed < 0.1 && b.isFinite(), `a drifting barge slows to a crawl (${ b.speed.toFixed( 3 ) } m/s after 2 min)` );
+	const m = new Hull2D( VESSEL_TYPES.barge, { x: 5, z: 5, yaw: 0.3 } );
+	m.moor = { x: 5, z: 5, yaw: 0.3 };
+	for ( let i = 0; i < 120 * 60; i ++ ) { m.windX = 900; m.step( 1 / 120 ); }
+	ok( Math.hypot( m.x - 5, m.z - 5 ) < 0.5 && Math.abs( m.yaw - 0.3 ) < 0.05, 'her moorings hold a barge in the wind' );
+	const a = new Hull2D( VESSEL_TYPES.launch, { x: 0, z: 0 } );
+	for ( let i = 0; i < 120 * 60; i ++ ) { a.windX = VESSEL_TYPES.launch.windage; a.step( 1 / 120 ); }
+	ok( a.vx > 0.15 && a.vx < 0.7, `a launch adrift makes leeway in the wind (${ ( a.vx * 1.944 ).toFixed( 1 ) } kn in 7 m/s)` );
+	// aground: a light boat can be dragged off; it doesn't ride up the beach on its own
+	const slope = ( x ) => - 3 + x * 0.25; // the sea floor rising to the east
+	const g = new Hull2D( VESSEL_TYPES.launch, { x: 10, z: 0, yaw: Math.PI / 2 } );
+	for ( let i = 0; i < 120 * 30; i ++ ) { g.windX = VESSEL_TYPES.launch.windage; g.step( 1 / 120, { groundAt: ( x ) => slope( x ) } ); }
+	const stuckX = g.x;
+	ok( g.ground > 0 && g.x < 13, `blown onto the shelving shore she grounds (${ g.ground.toFixed( 2 ) } m into the bottom)` );
+	for ( let i = 0; i < 120 * 20; i ++ ) { g.addForceAt( - 20000, 0, g.x - 7, g.z ); g.step( 1 / 120, { groundAt: ( x ) => slope( x ) } ); }
+	ok( g.x < stuckX - 8 && g.ground === 0, `a tug's pull drags a grounded launch back off into deep water (${ ( stuckX - g.x ).toFixed( 0 ) } m)` );
+	// hull contact: the push and where they touch
+	const hull = hullOutline( 4, 12 ), tug = hullOutline( 1.55, 4.15 );
+	const c = contact( placeOutline( tug, 5, 0, 0, [] ), placeOutline( hull, 0, 0, 0, [] ) );
+	ok( c && c.nx > 0.9 && c.depth > 0.4 && c.x > 3 && c.x < 4.5 && Math.abs( c.z ) < 5, 'a tug alongside a barge\'s side: pushed off sideways, touching along the side' );
+	ok( contact( placeOutline( tug, 8, 0, 0, [] ), placeOutline( hull, 0, 0, 0, [] ) ) === null, 'clear water between them: no contact' );
 
 }
 console.log( `value check ${ value }` );

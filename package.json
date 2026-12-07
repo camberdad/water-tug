@@ -1,8 +1,8 @@
 {
-  "name": "water-wars",
-  "version": "1.24.4",
+  "name": "water-tug",
+  "version": "0.1.0",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5189",
+    "dev": "vite --host 127.0.0.1 --port 5190",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node test/game-logic.mjs && node test/engine-smoke.mjs"

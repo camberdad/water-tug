@@ -1,4 +1,4 @@
-// Boat-to-boat contact (Water Wars 1.8.2): two boats touch only where their hulls do. Each hull is a
+// Hull-to-hull contact (Water Wars 1.8.2; Water Tug: the tug, its tows and every vessel on the water): two boats touch only where their hulls do. Each hull is a
 // convex outline in plan (square-ish stern, straight sides, a tapered bow) around the boat's centre,
 // turned to its heading; the separating-axis test finds whether two outlines overlap and, if so, the
 // shortest way to push them apart.

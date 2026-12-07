@@ -19,7 +19,7 @@
 export const BOATS = {
 	lobster: {
 		name: 'Lobster boat', price: 0,
-		blurb: 'The old Downeast lobster boat you started with. Slow, honest, cheap to run.',
+		blurb: 'The old Downeast lobster boat you started with, a towing post bolted to her stern: your first tug. Slow, honest, cheap to run.',
 		hullMul: 1, speedMul: 1, holdKg: 0, fuelMul: 1,
 	},
 	// Water Wars 1.9: an open steel workboat (bow on +x, modelled in centimetres: fitted by length)
@@ -37,7 +37,7 @@ export const BOATS = {
 	},
 	trawler: {
 		name: 'Harbour trawler', price: 60000, model: 'trawler',
-		blurb: 'A stout steel trawler with a big hold and thick plating. Shrugs off small-arms fire.',
+		blurb: 'A stout steel trawler with a big hold and thick plating. Shrugs off a knock alongside.',
 		hullMul: 1.7, speedMul: 1.1, holdKg: 220, fuelMul: 1.6, rudderMul: 1.5,
 		up: 'y', fwd: 'x', length: 12.5, beam: 4.6, draft: 1.1,
 		gun: [ 0, 3.3, - 1.5 ], cannon: [ 0, 1.9, 4.4 ], hitHalf: [ 2.4, 2.4, 6.2 ],
@@ -70,7 +70,7 @@ export const BOATS = {
 	// left white in the source and painted by height: a navy bottom, a red racing stripe, white topsides
 	wavecutter: {
 		name: 'WaveCutter speedboat', price: 800000, model: 'wavecutter',
-		blurb: 'A sleek bowrider speedboat. The fastest thing on the water by a mile: outrun anything, reach the Deadwater first, be gone before the coast guard gets close.',
+		blurb: 'A sleek bowrider speedboat. The fastest thing on the water by a mile: outrun anything, reach Deep Water first.',
 		hullMul: 1.1, speedMul: 2.4, holdKg: 40, fuelMul: 1.5, rudderMul: 0.85,
 		// 1.13.6: with the top engine she does about 66 knots, 20 more than before (Game.applyGear)
 		engineBoost: { thrust: 1.8, pitch: 1.43 },

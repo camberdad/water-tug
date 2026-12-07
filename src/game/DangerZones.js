@@ -3,14 +3,14 @@ import { prepare, mergePrepared, cylinder, sphere, mat4 } from '../world/boat/Ge
 import { standard } from '../materials/Materials.js';
 import { PAT, createPropMaterial } from './GameMaterials.js';
 
-// Danger tiers (Water Wars 1.7): the sea gets more dangerous the further you go from the harbour.
-// Bands of distance from the harbour (the start docks):
+// Distance bands (Water Wars 1.7's danger tiers; Water Tug: no pirates, the bands are how far out a job
+// is and how rough the sea gets). Bands of distance from the harbour (the start docks):
 //
-//   safe harbour         < 220 m   nobody fires (Harbours.js)
-//   1  Coastal Waters    220-700   a few weak pirates; they only attack if you come close
-//   2  Open Sea          700-1400  tougher pirates further off; rarer fish; giants surface
-//   3  Deadwater         1400-2400 pirate warlords with cannons, more of them; the rarest fish and
-//                                  the most giants; the most plunder
+//   safe harbour         < 220 m   sheltered water (Harbours.js)
+//   1  Coastal Waters    220-700   a light swell; the coastal stations
+//   2  Open Sea          700-1400  bigger seas and longer tows; rarer fish
+//   3  Deep Water        1400-2400 the heaviest seas, the biggest ships, the rarest fish (id 'deadwater',
+//                                  kept so old data and the fish tables still match)
 //
 // Beyond WORLD_RADIUS is the edge of the charted sea (you are turned back). Coloured buoy rings mark
 // the tier borders and the minimap draws the bands. The API keeps the old "danger zone" names:
@@ -25,7 +25,7 @@ export const WORLD_RADIUS = 2400;
 export const DANGER_TIERS = [
 	{ tier: 1, id: 'coastal', name: 'Coastal Waters', r0: SAFE_RADIUS, r1: 700, color: '#e8d24a', lamp: 0xffd040, aggro: 60, chase: 200, loot: 1, fishMul: 1, pirateTier: 1 },
 	{ tier: 2, id: 'open-sea', name: 'Open Sea', r0: 700, r1: 1400, color: '#ff9a3a', lamp: 0xff8a20, aggro: 75, chase: 240, loot: 1.5, fishMul: 1.4, pirateTier: 2 },
-	{ tier: 3, id: 'deadwater', name: 'Deadwater', r0: 1400, r1: WORLD_RADIUS, color: '#ff4a3a', lamp: 0xff2a18, aggro: 90, chase: 280, loot: 2.5, fishMul: 2, pirateTier: 3 },
+	{ tier: 3, id: 'deadwater', name: 'Deep Water', r0: 1400, r1: WORLD_RADIUS, color: '#ff4a3a', lamp: 0xff2a18, aggro: 90, chase: 280, loot: 2.5, fishMul: 2, pirateTier: 3 },
 ];
 // (older code iterates DANGER_ZONES)
 export const DANGER_ZONES = DANGER_TIERS;

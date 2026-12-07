@@ -108,6 +108,11 @@ export class BoatController {
 		this.towDir = null; // world direction the net's warps pull the stern (null: straight astern)
 		this.towZ = - 3.4; // boat-local z of the stern where the warps are made fast
 		this.towLever = 0.2; // how much of the stern's lever arm the pull keeps (1: all of it, as up to 1.16.0)
+		// Water Tug: forces from outside the hull. preStep( h ) runs before each 120 Hz substep, so the towline
+		// and the vessels it pulls integrate in step with the tug (src/game/tug/Towing.js); it fills `ext` with
+		// { f, p } (a world force in N at a world point), applied in that substep only
+		this.preStep = null;
+		this.ext = [];
 		// where this boat is moored at the harbour (a wide boat lies further out from the pier: Combat.setSkin)
 		this.berth = { position: WORLD.boatDock.position.clone(), heading: WORLD.boatDock.heading };
 		this._meanH = null;
@@ -281,6 +286,8 @@ export class BoatController {
 		let steps = 0;
 		while ( this._acc >= h && steps < 12 ) {
 
+			this.ext.length = 0;
+			if ( this.preStep ) this.preStep( h );
 			this.step( h );
 			this.limitTilt();
 			this.limitSpeed();
@@ -425,6 +432,9 @@ export class BoatController {
 
 		// air drag on hull + house (Cd ~0.9, ~6 m^2 frontal area)
 		F.addScaledVector( this.velocity, - 3.3 * this.speed );
+
+		// ---- Water Tug: outside forces this substep (the towline: Towing.preStep)
+		for ( let i = 0; i < this.ext.length; i ++ ) addForceAt( this.ext[ i ].f, this.ext[ i ].p );
 
 		// ---- lateral hydrodynamics along the keel: hull lift ~ u * v and cross-flow drag ~ v|v| at
 		// each station (v includes the yaw rate): directional stability, the turning circle, speed

@@ -292,12 +292,10 @@ export class PauseMenu {
 	// why the boat can't head home right now (null: it can)
 	homeBlocked() {
 
-		const g = this.game, c = g.combat;
-		if ( c && c.dead ) return 'Not while your boat is going down';
-		if ( g.giants && g.giants.target ) return `Not with the ${ g.giants.target.name } on the tether`;
-		if ( c && c.hurtT < HOME_CALM_S ) return 'Not in the middle of a fight';
-		if ( c && c.fleet.boats.some( ( b ) => b.alive && b.state === 'attack' && b.distToPlayer < HOME_CLEAR_M ) ) return 'Not with pirates on your tail';
-		if ( c && ( c.bosses || [] ).some( ( B ) => B.alive && B.provoked && B.distToPlayer < HOME_CLEAR_M * 1.5 ) ) return 'Not in the middle of a boss fight';
+		const g = this.game, o = g.ops;
+		if ( o && o.dead ) return 'Not while your tug is going down';
+		if ( g.towing && g.towing.line ) return `Not with ${ g.towing.line.vessel.name } on your towline`;
+		if ( o && o.hurtT < HOME_CALM_S ) return 'Not straight after a collision';
 		return null;
 
 	}

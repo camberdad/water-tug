@@ -16,7 +16,7 @@
 // all only within 100 m of it.
 //
 // Signal flow (Water Wars 1.21: every sound goes through one of the player's volume groups, src/audio/
-// AudioSettings.js: nature, boat, effects, combat; marked [nature] etc. below)
+// AudioSettings.js: nature, boat, effects, impacts; marked [nature] etc. below)
 //   one-shots + beds above water → [group] → above ─→ muffle LP ×2 ─→ aboveOut ─┐
 //     surf events → per event HRTF panner (+ air absorption) → above   │
 //     engine → engine LP ─┐                                            │
@@ -28,7 +28,7 @@
 //   whale song → HRTF panner (at the whale) → song LP + gain (open underwater) ─────┤
 //   underwater bed + strokes → under (× underwater) ──────────────────────┤
 //   submerge / emerge → near (unfiltered) ────────────────────────────────┤
-//   guns, explosions (CombatSFX) → near [combat] ──────────────────────────┤
+//   knocks, the towline (ImpactSFX) → near [impacts] ────────────────────┤
 //   master (volume, mute) → safety limiter → destination ←────────────────┘
 //
 // Levels: every sound has a target loudness (LUFS, momentary) for its reference situation in MIX below;
@@ -138,7 +138,7 @@ export class SoundScape {
 		this._failed = false;
 		this._muted = false;
 		this._volume = 0.8;
-		this._bus = { nature: 1, boat: 1, effects: 1, combat: 1 }; // the player's volume groups (0..1)
+		this._bus = { nature: 1, boat: 1, effects: 1, impacts: 1 }; // the player's volume groups (0..1)
 		this._buffers = new Map(); // name -> AudioBuffer
 		this._loading = new Map(); // name -> Promise
 		this._beds = new Map(); // name -> { src, gain, trim }
@@ -259,7 +259,7 @@ export class SoundScape {
 
 	}
 
-	// a volume group (AudioSettings.js: 'nature' | 'boat' | 'effects' | 'combat'), 0..1 (perceptual taper)
+	// a volume group (AudioSettings.js: 'nature' | 'boat' | 'effects' | 'impacts'), 0..1 (perceptual taper)
 	setBusVolume( id, v ) {
 
 		if ( ! ( id in this._bus ) ) return;
@@ -536,7 +536,7 @@ export class SoundScape {
 		this.natureDirect = gain( 1, this.master ); // (the whale's song, on its own path)
 		this.underBed = gain( 1, this.under ); // (the reef underwater)
 		this.fxNear = gain( 1, this.master ); // (submerging, a fish flopping on deck, coins)
-		this.near = gain( 1, this.master ); // guns and explosions (CombatSFX): the combat group
+		this.near = gain( 1, this.master ); // hull knocks and the towline (ImpactSFX): the impacts group
 		this.foot = gain( 1, this.busFx );
 
 		// distant surf: from the shore direction
@@ -592,7 +592,7 @@ export class SoundScape {
 		this._ramp( this.busBoat.gain, t( b.boat ), 0.05 );
 		this._ramp( this.busFx.gain, t( b.effects ), 0.05 );
 		this._ramp( this.fxNear.gain, t( b.effects ), 0.05 );
-		this._ramp( this.near.gain, t( b.combat ), 0.05 );
+		this._ramp( this.near.gain, t( b.impacts ), 0.05 );
 
 	}
 

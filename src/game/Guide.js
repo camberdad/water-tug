@@ -7,10 +7,10 @@ import { CHANDLERY } from './Chandlery.js';
 //    markers pulse on the minimap). Enter / Space / click: next, Esc: skip. Replay from the help (F1).
 //  - one-time tips the first time something happens (rod out, first nibble, fish on, first catch,
 //    full cooler, next to the boat, at Joe's, at Marta's), in a card above the minimap.
-// Seen state in localStorage ('tidewater.guide'), wrapped in try/catch.
+// Seen state in localStorage ('watertug.guide'), wrapped in try/catch.
 //   const guide = new Guide( ui, game, minimap );  guide.update( dt );  guide.replay()
 
-const KEY = 'tidewater.guide';
+const KEY = 'watertug.guide';
 
 const CSS = /* css */`
 .gm-guide { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden;
@@ -67,13 +67,28 @@ const row = ( keys, text ) => `<div class="gm-guide-row"><span class="k">${ keys
 
 const CARDS = [
 	{
-		eyebrow: 'Welcome to Water Wars',
-		title: 'Fish for it, or take it by force',
-		body: `<p>Make your fortune on the water. Play it honest: catch fish from the <b>beach</b>, the <b>pier</b> or your <b>boat</b>. Or turn <b>pirate</b>: run down the other boats, shoot them dead in the water and <b>plunder</b> their cash and catch. Pirates prowl offshore too, with a <b>bounty</b> on their heads.</p>
-			<p>Sell your catch to <b>Joe</b> at the fish stand by the pier, then spend the money on upgrades from <b>Marta</b> at the chandlery by the boathouse: stronger line, a faster reel, a bigger hold, a fish finder and lights for fishing at night.</p>`,
+		eyebrow: 'Welcome to Water Tug',
+		title: 'Your harbour, your tug',
+		body: `<p>You run a <b>tug</b> out of the island harbour. Barges sit at their moorings, a <b>freighter</b> lies at anchor off the point, and boats have <b>broken down</b> out on the water waiting for a tow. Take the helm, get a line on them and bring them where they need to go.</p>
+			<p>Towing is a heavy job: a loaded barge outweighs your tug many times over. It takes your whole pull to get her moving, and once she's moving she <b>keeps going</b> when you stop. Hit her and both hulls take the knock. Snatch the towline taut and it can <b>part</b>.</p>`,
 	},
 	{
-		eyebrow: 'Fishing',
+		eyebrow: 'Towing',
+		title: 'Make fast, take the strain',
+		body: `<div class="gm-guide-list">
+			${ row( k( 'G' ), 'Bring your <b>tow post</b> (the yellow bollard on the stern) close to a vessel’s <b>bow or stern</b>, moving with her, and make the towline fast. G again casts it off' ) }
+			${ row( k( 'Hold', 'Q' ), '<b>Heave in</b> on the winch. It slows under load and stalls past its pull' ) }
+			${ row( k( 'Hold', 'Z' ), '<b>Pay out</b>. A long line is springy and takes a jerk well; a short one is stiff and snatches hard' ) }
+			${ row( k( 'W' ), 'Take up the slack <b>gently</b>. The <b>strain bar</b> (top right) shows the pull against the line’s breaking load: past it for a moment, the line parts' ) }
+			${ row( k( 'S' ), 'A heavy tow carries her way: <b>slow down early</b>, or she runs you down' ) }
+			${ row( k( 'X' ), 'Right the tug if a hard pull heels her over' ) }
+			${ row( k( 'U' ), '<b>Harbour services</b> alongside the pier, at the dock kiosk or at the sea stations: fuel and repairs' ) }
+			${ row( k( 'Esc' ), '<b>Menu</b>: resume, settings, <b>return to the home dock</b> (not with a tow on) or exit to the title screen. Its <b>Audio</b> tab sets the volumes (M mutes)' ) }
+		</div>
+		<p style="margin:var(--tw-2) 0 0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">The sea gets rougher further out: three bands around the harbour marked by buoys, <b style="color:#e8d24a">Coastal Waters</b>, the <b style="color:#ff9a3a">Open Sea</b> and <b style="color:#ff4a3a">Deep Water</b>. The vessels show on the minimap: barges orange, ships blue, boats in trouble red, your tow ringed in teal. The old fishing gear is still aboard: the rod (R), stern rods (B), the trawl (N, not with a tow on) and diving (C).</p>`,
+	},
+	{
+		eyebrow: 'On the side',
 		title: 'Cast, strike, reel',
 		body: `<div class="gm-guide-list">
 			${ row( k( 'R' ), 'Take out the rod (by the water or on the boat)' ) }
@@ -83,23 +98,6 @@ const CARDS = [
 			${ row( k( 'RMB' ), 'Reel an empty line back in' ) }
 			${ row( k( 'I' ), 'Your cooler and fish log' ) }
 		</div>`,
-	},
-	{
-		eyebrow: 'Piracy',
-		title: 'Shoot, loot, upgrade',
-		body: `<div class="gm-guide-list">
-			${ row( k( 'LMB' ), 'At the helm: fire the <b>deck gun</b> at the crosshair. It overheats, so fire in bursts' ) }
-			${ row( k( 'RMB' ), 'Fire the <b>bow cannon</b> (buy one at Marta or the harbour; unlimited shells)' ) }
-			${ row( k( 'G' ), '<b>Loot</b> a burning wreck alongside: cash and fish' ) }
-			${ row( k( 'Q' ), '<b>Harpoon</b> a giant fish when one surfaces, then tow it into a harbour to sell' ) }
-			${ row( k( 'B' ), '<b>Grab a stern rod</b> when one bends over (the stern rod holder upgrade: extra rods fish astern while the boat is stopped)' ) }
-			${ row( k( 'N' ), '<b>Trawl net</b> out and in (the trawl net upgrade): tow it slowly, then sort the catch. Dolphins, seals, turtles and manatees go back into the sea' ) }
-			${ row( k( 'C' ), '<b>Dive</b> for treasure: the fish finder marks sunken wrecks in the danger tiers. Go over the side, dive, and press <b>E</b> by a chest. Watch your air (scuba gear in the Diving tab) and the sharks' ) }
-			${ row( k( 'Esc' ), '<b>Menu</b>: resume, settings, <b>return to the home dock</b> (your boat back at its berth, when you are out of a fight) or exit to the title screen. Its <b>Audio</b> tab sets the volumes: the sea, your engine, fishing and the guns (M mutes)' ) }
-			${ row( k( 'K' ), '<b>High scores</b>: the live board of every captain, ranked by lifetime earnings' ) }
-			${ row( k( 'U' ), '<b>Harbour services</b> in your boat by the pier, on foot at the kiosk on the end of the main dock, or at the eight sea stations and outposts: repairs, upgrades, boats, sell your catch. All are <b>safe zones</b>' ) }
-		</div>
-		<p style="margin:var(--tw-2) 0 0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">The sea has <b>three danger tiers</b>, rings around the harbour marked on the map and by buoys: <b style="color:#e8d24a">1 Coastal Waters</b> (a few weak pirates, they only attack up close), <b style="color:#ff9a3a">2 Open Sea</b> past the amber buoys (tougher pirates, rarer fish, giants surface, and a mini boss: the <b>Crimson Corsair</b>, worth $150,000, the orange skull on the map) and <b style="color:#ff4a3a">3 Deadwater</b> past the red buoys (pirate warlords with cannons, the rarest fish, the most giants and plunder, and three bosses: the <b>Iron Kraken</b>, a pirate warship worth $600,000, the red skull on the map, and the <b>Black Tempest</b>, a missile boat worth $1,000,000, the purple skull, whose missiles hit for 300: dodge her missiles by turning hard across their path, or shoot them down; and at night only, a sea monster, the <b>Leviathan</b>, worth $1,500,000, the green eye: steer out from under her tentacles when they rear up, and shoot any that grabs your boat). Outposts out there are safe havens to repair and refuel. Save up for a whole new boat in the <b>Boats</b> tab. Attacking fishing boats and traders makes you <b>wanted</b>. From two stars the <b>coast guard</b> hunts you. Lie low, or pay your fines at the harbour. Sinking pirates is legal and pays a bounty.</p>`,
 	},
 	{
 		eyebrow: 'Getting around',
@@ -123,7 +121,7 @@ const TIPS = {
 	fishOn: '<b>Hold the left mouse button</b> to reel. When the tension needle nears the <b>red</b>, let go until it settles, then reel again.',
 	caught: 'Into the cooler (<kbd>I</kbd>). Sell your catch to <b>Joe</b> at the fish stand by the pier: he is on the map.',
 	full: 'Your cooler is <b>full</b>. Sell to Joe, or buy a bigger hold from Marta at the chandlery.',
-	boat: 'Your boat. <kbd>E</kbd> to board, <kbd>E</kbd> again at the wheel to drive (<kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer). Diesel is sold by Marta.',
+	boat: 'Your tug. <kbd>E</kbd> to board, <kbd>E</kbd> again at the wheel to drive (<kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer). Then find a barge or a boat in trouble on the minimap and get a line on her (<kbd>G</kbd>).',
 	joe: '<b>Joe</b> buys your fish. <kbd>E</kbd> to see what he will pay.',
 	marta: '<b>Marta</b> sells upgrades and diesel. <kbd>E</kbd> to see her stock.',
 };

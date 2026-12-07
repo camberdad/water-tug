@@ -824,7 +824,7 @@ fn terrainWetness( xz: vec2f, h: f32 ) -> vec2f {
 			this.input.touchMode = mobile;
 			if ( mobile && ! this.touch ) this.touch = new TouchControls( { input: this.input, canvas: this.engine.domElement, root: ui.root, isBlocked: blocked, onFullscreen: fs.api ? () => this.toggleFullscreen() : null,
 				// (1.24.1) the Cast / Fire and Reel / Cannon words: aboard a boat, and the rod out
-				context: () => ( { aboard: this.player.mode === 'boat' || this.player.mode === 'deck', rod: !! ( this.game && this.game.rod && this.game.rod.equipped ) } ) } );
+				context: () => ( { aboard: this.player.mode === 'boat' || this.player.mode === 'deck', rod: !! ( this.game && this.game.rod && this.game.rod.equipped ), towing: !! ( this.game && this.game.towing && this.game.towing.line ) } ) } );
 			if ( this.touch ) this.touch.enable( mobile );
 			// the start screen's button: "Tap to set sail" on a phone
 			const cta = document.querySelector( '.tw-start-cta span:last-child' );

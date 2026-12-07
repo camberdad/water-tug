@@ -1,170 +1,79 @@
-# Water Wars
+# Water Tug
 
-**Fish for it, or take it by force.** A browser game built on [Tidewater](https://github.com/dgreenheck/tidewater)
-(MIT, © DRG Software Solutions LLC). It keeps Tidewater's island, ocean, sky, boat and fishing, and adds
-other boats on the water, deck guns and cannons, piracy, bounties, a wanted level and a full upgrade tree.
+**Work the harbour.** A browser game about tugboats, forked from Water Wars and built on
+[Tidewater](https://github.com/dgreenheck/tidewater) (MIT, © DRG Software Solutions LLC). It keeps Tidewater's
+island, ocean, sky and boats, and Water Wars' harbour, boats, upgrades and multiplayer. The guns are gone: you tow
+barges, rescue boats that have broken down, and (soon) pilot ships into their berths on a towline with real physics.
+
+The plan, the map of what was kept and changed, and the roadmap are in [docs/WATER_TUG_PLAN.md](docs/WATER_TUG_PLAN.md).
 
 ## Play
 
-Double-click **`Play Water Wars.bat`**, or run:
+Double-click **`Play Water Tug.bat`**, or run:
 
 ```sh
 npm install
-npm run dev      # then open http://127.0.0.1:5189
+npm run dev      # then open http://127.0.0.1:5190
 ```
 
 You need a browser with WebGPU (recent Chrome or Edge). The first load compiles shaders and can take a minute.
 
 ## How to play
 
-- **Start.** Choose a captain name on the start screen (required), then **Click to set sail** for single
-  player, or **🌐 Multiplayer** to join the open sea with everyone else playing.
-- **Multiplayer.** One shared open world: you see the other players' boats (their own boat model) sailing live,
-  with name tags and blue minimap dots, and their gunfire and cannon shells. No PvP: their shots can't hurt you.
-  The NPC boats, fish and giants are your own. Peer-to-peer: players find each other through public Nostr relays
-  ([Trystero](https://github.com/dmotz/trystero)) and connect directly over WebRTC, so there is no game server.
-- **Diesel** costs $75.71 a gallon: mind the gauge on long trips.
-- **Units.** Everything is shown in US units: pounds, inches and feet, gallons, mph and knots.
+- **Start.** Choose a captain name on the start screen, then **Click to set sail**, or **🌐 Multiplayer** to share
+  the open sea with other Water Tug players (peer-to-peer through public Nostr relays and WebRTC: no game
+  server, and its own room, apart from Water Wars).
+- **Take the helm.** Board your boat at the pier and press `E` at the wheel. `W A S D` for throttle and rudder.
+- **Towing.** Six vessels wait around the harbour approaches:
+  - moored: a flat-top barge, a container barge and a freighter at anchor
+  - adrift, broken down: a launch, a sportfisher and a trawler
 
-- **Fish.** Cast from the beach, the pier or the boat (`R` for the rod). Sell to Joe at the fish stand, or at any
-  harbour service point. There are 48 real Caribbean and Atlantic species in five rarity tiers:
-
-  | Tier | Value | Share of catches | Examples |
-  |---|---|---|---|
-  | Common | $60 – $1,000 | ~46% | scaled sardine, dusky damselfish, tomtate, ballyhoo, sand perch, Bermuda chub, silverside, pinfish, grunt, lane snapper, little tunny |
-  | Uncommon | $1,000 – $4,500 | ~28% | yellowtail snapper, queen and gray triggerfish, crevalle jack, permit |
-  | Rare | $4,500 – $21,600 | ~17% | hogfish, bonefish, snook, cobia, wahoo, king mackerel, rainbow runner |
-  | Epic | $21,600 – $108,000 | ~7.5% | mahi-mahi, tarpon, yellowfin tuna, sailfish, goliath grouper, swordfish |
-  | Legendary | $108,000 – $144,000 | ~1.5% | golden tilefish, Atlantic bluefin tuna, blue marlin |
-
-  (The shares are the base odds. Fish worth over $1,000 sell for 40% less than before 1.7.1, never under
-  $1,000.) Bigger fish of a species are worth more. **The danger tier sets the odds of the valuable fish:**
-  they are scarcest in the harbour and the Coastal Waters and far more common out at sea. In deep water a
-  legendary is about 1 bite in 75 in the harbour, 1 in 55 in the Coastal Waters, 1 in 30 in the Open Sea and
-  1 in 22 in the Deadwater, where about half of all bites are rare or better. Deep water helps too. The big ones need strong line and a good reel, and trophies (rare and up) that don't fit in the
-  hold are strapped on deck.
-- **Stern rods.** The **stern rod holder** upgrade (fishing tab: 1, 2 or 3 extra rods, $8,000 / $35,000 /
-  $90,000) puts rods in holders on the back of the boat. While you are aboard and the boat is stopped or
-  barely moving, their lines are out astern and fish for you, much slower than a rod in your hands, and only
-  out in the **Open Sea and the Deadwater** (danger tiers 2 and 3). When
-  one bends over you have 9 seconds to press **`B`**: you step away from the helm, your own line comes in and
-  the stern rod's fish is on your rod for the usual fight.
-- **Giant fish.** Whale-sized fish (Leviathan grouper, Titan bluefin, Giant oarfish, Colossal tarpon, 23–52 ft)
-  surface out in deep water now and then; the minimap marks them in pink. Fit a **harpoon** (Weapons tab), aim
-  at a surfaced giant from the helm and press **`Q`** to spear it from the stern. It is tethered to your boat
-  and fights, dragging you, until it tires; then tow it into a harbour (the pier or a sea station), where it is
-  landed and sold like any other fish, for $150,000 to $312,000. Giants are rare close in (now and then one
-  surfaces far out in the Open Sea), common in the Open Sea (up to three about at once) and everywhere in the
-  Deadwater (up to four). A notice tells you when one turns up and each time it surfaces, and the minimap
-  marks them in pink. Hold `Q` to cut it loose.
-- **Turn pirate.** Take the helm (`E` at the wheel). **Left mouse** fires the deck gun at the crosshair (it
-  overheats, so fire in bursts). **Right mouse** fires the bow cannon once you've bought one. Ammo is
-  unlimited. Shoot a boat until it burns, pull alongside and press **`G`** to plunder its cash and fish. Ramming
-  at speed damages the other boat; bumping into boats never damages yours. The aim is steady: the
-  helm camera and your shots ignore the waves, so the crosshair stays where you put it. Boats can't capsize:
-  a stabiliser keeps them within ~30° of level, and the bow no longer rears up under full throttle (if a
-  boat is ever heeled far over, press **`X`** to right it).
-- **The other boats:**
-  - *Fishing boats* (white) carry a little cash and their catch. Some have a rifle.
-  - *Traders* (green) carry more cash and a machine gun. They run and shoot back.
-  - *Pirates* (black, with a skull flag) roam the **danger tiers** outside the harbour. They leave you be until
-    you come close (60-90 m), then come for you, and get tougher, richer and keener the further out you sail. Sinking them is legal and
-    pays a bounty.
-- **Three danger tiers** ring the harbour, marked on the map and by buoys at the borders:
-  1. **Coastal Waters** (220-700 m out): a few weak pirates that only attack up close.
-  2. **Open Sea** (700-1,400 m, past the amber buoys): tougher pirates, rarer fish, plunder x1.5,
-     and the giant fish surface here. A mini boss patrols here too: **the Crimson Corsair**, a 22 m pirate
-     gunship (45,000 hp, a hard-hitting twin machine gun and bow cannon; the orange skull on the minimap), worth
-     $150,000, shared in multiplayer the same way as the Kraken's plunder.
-  3. **Deadwater** (1,400-2,400 m, past the red buoys): pirate warlords with cannons, the rarest fish,
-     plunder x2.5 and the most giants.
-     The boss sails here too: **the Iron Kraken**, a 34 m pirate warship (85,000 hp, twin machine guns
-     and two heavy cannons) on a patrol circle marked by a red skull on the minimap. She opens fire on
-     anyone who attacks her or comes within 150 m. Sink her for $600,000 of plunder. In multiplayer every
-     captain sees her in the same place with one shared health bar, and everyone who hit her shares a
-     bigger pool by the damage they did. A new Kraken sails out every 20 minutes after she goes down.
-     A second boss roams the far side of the Deadwater: **the Black Tempest**, a 28 m pirate missile boat
-     (60,000 hp; the purple skull on the minimap) worth $1,000,000. She fires big, slow missiles (35 kn) that
-     home on you and hit for up to 300 in a 15 m blast. Turn hard across a missile's path as it closes in,
-     outrun it in a fast boat, or shoot it down with the deck gun; a boat that sits still takes the hit.
-     And at night a sea monster rises in the north of the Deadwater: **the Leviathan** (110,000 hp; the
-     green eye on the minimap, after dark only: 19:30 to 05:30 on the clock in the settings, or press `T` to
-     let the day run) worth $1,500,000, the biggest prize at sea. Come within 240 m of her head and her
-     23 m tentacles rise out of the sea round your boat. One rears up and leans back (a warning flashes),
-     then crashes down along its line for 180 damage: steer out from under it. Now and then one coils over
-     the gunwale and holds the boat while it crushes the hull: shoot it to break free. Shoot the tentacles
-     (enough fire cuts one, and another rises) or her head: all of it hurts her. More tentacles rise as she
-     weakens. At sunrise she dives again, keeping her wounds until her next generation.
-  Past 2,400 m is the edge of the charted sea: the current turns you back.
-  - *Coast guard* (grey, flashing lights) come after you once you're wanted.
-- **Wanted level.** Attacking fishers, traders or the coast guard earns you stars. From ★★ the coast guard
-  hunts you, but never in a safe zone: it turns back and stays away until you sail out. Lie low for a while to let it cool off, or pay your fines at the harbour.
-- **Getting sunk** loses your catch and a quarter of your money, and you're towed back to the pier.
-- **Safe zones** (green on the map): the harbour (the bay, the pier, the beach and the reef) and the eight
-  **sea stations** (Westpoint Station, Eastwind Station, Southreach Barge, Coral Light Rig, and out in the far
-  tiers Midway Station, Southern Cross, Eastmost and Westmost Outposts). Nobody fires on
-  you there and your guns stay holstered. Press **`U`** alongside a station for full harbour services.
-- **New boats** are the big savings goal (Boats tab): a *Harbour workboat* ($25,000, an open steel boat,
-  cheap and quick), a *Harbour trawler* ($60,000, tough, big hold), an *Old fishing launch* ($95,000, slow but a
-  cavernous hold and a thick hide), a *Sport-fishing yacht* ($160,000, fast), a *Deep-sea fishing ship*
-  ($400,000, a fortress with a huge hold) the *WaveCutter speedboat* ($800,000, the fastest thing on
-  the water) and the *Superyacht* ($2,500,000, 40 m: the biggest hull and hold, and quick for her size). On any boat, press `E` near the wheel or in the middle of the boat to take the helm. Each multiplies its own upgrades; switch between owned boats at the harbour or Marta's.
-  **Every boat is upgraded separately:** the engine, armour, hold, fuel tank, pumps, salvage gear, every
-  weapon and the harpoon, the fish finder, deck lights and stern rod holders are fitted to one boat (a new
-  boat starts with the basics). Your tackle (rod, reel, line, bait, chum) goes with you onto every boat. You can walk the deck
-  of every boat (its walkable deck is worked out from the model: rails, cabins and deck fittings are solid).
-- **Treasure diving.** Twelve sunken wrecks lie on the seabed in the danger tiers: four in the Shallows
-  (10 to 30 m), five in the Open Sea (25 to 55 m) and three in the Deadwater (55 to 89 m), in the same places for
-  every player. Your **fish finder** picks one up when you pass over it (the depth shows on the sonar readout) and
-  it goes on the minimap (an anchor); swimming close finds one too. Stop the boat, leave the helm and go over the
-  side (the anchor goes down), then dive with `C`. Each wreck has a chest or two beside it: `E` opens one for
-  gold (better the further out), now and then a piece of **rare gear** (a free level of your tackle or scuba gear)
-  or a **treasure map**: a gold X on the minimap where a buried chest worth about three times as much is waiting.
-  Opened chests fill again after half an hour. Watch your **air** (the bar at the bottom): it lasts as long as your
-  scuba gear allows, three times faster below its depth rating, and refills at the surface. Run out and you black
-  out and are hauled back aboard for a rescue fee. **Sharks** patrol the Open Sea and Deadwater wrecks (one and
-  two, and one more at buried treasure): they circle, then charge, and a bite costs you a fifth of your air.
-- **Upgrades** come from Marta at the chandlery, or from **harbour services** (`U` by the pier or at a sea station):
-  - **Boat:** hull armour (up to battleship plating, 1,600 hp), engine (up to a hydrofoil jet drive), fish
-    hold (up to 2,646 lb), fuel tank (up to 317 gal), damage control (up to a self-sealing nano hull), and
-    **salvage gear** (up to +100% cash from every wreck you plunder)
-  - **Weapons:** deck gun (rifle → carbine → MG → twin MG → rotary → twin 20 mm → twin 30 mm autocannon),
-    gun cooling (up to cryogenic), bow cannon (swivel gun → deck cannon → naval gun → heavy naval gun → rail
-    cannon), cannon loader (up to quad-feed), and **targeting** (up to a fire-control computer: 70% tighter spread)
-  - **Fishing:** line (up to 400 lb titanium), reel (up to a hydraulic winch), rod (up to a pro offshore
-    rod), fish finder, deck lights, **bait & lures** (up to twice the epic and legendary bites) and **chum**
-    (fish bite up to twice as soon)
-  - **Diving:** scuba gear, your own kit like your tackle: holding your breath (35 s, rated 15 m) → mask,
-    snorkel and fins ($2,500) → scuba tank ($12,000, 2:30, 40 m) → twin tanks and a dive computer ($40,000,
-    5:00, 70 m) → closed-circuit rebreather ($120,000, 10:00, 100 m). Each level swims faster, too
-  - **Services:** diesel, hull repairs, paying off fines; every service point also buys your catch
+  Bring your stern within 16 m of a vessel's bow or stern bitts, slow to her speed, and press **`G`** to make
+  the towline fast. Moorings are cast off. Then:
+  - **Hold `Q`** to heave in on the winch. It slows under load and stalls past half the line's breaking load.
+  - **Hold `Z`** to pay out (6 to 60 m of line).
+  - **`G`** again casts off.
+- **The line is a real hawser.** It stretches and hangs slack, and the HUD shows its strain against its breaking
+  load.
+  - **Take up the strain gently.** A slack line snatched taut at speed takes a shock, and past its breaking load it
+    **parts**: the ends whip back and the tow is adrift again.
+  - A heavy barge takes your whole pull to get going and carries her way when you stop. She will run you down if
+    you stop dead in front of her.
+  - A short line is stiff; a long one is springy and forgiving.
+- **Knocks.** Hull-on-hull contact past a gentle bump dents your tug and the vessel, and so do the dock and the
+  seabed. A holed vessel leaks, founders and sinks (she comes back where she was a while later). Your tug's
+  pumps patch her up after a while without a knock. Repairs are a harbour service (`U`).
+- **Diesel** costs money: mind the gauge. Fill up at harbour services.
+- **On the side:** fishing from the beach, the pier or the boat (`R`), stern rods, the trawl net (not while
+  towing) and treasure diving on the sunken wrecks are still here from Water Wars.
+- **Coming next:** paid jobs (barge hauling, rescue and salvage, harbour piloting), drop-off zones, waypoints, a
+  career with four tug tiers and a shipyard. See the plan.
 
 | Key | Action |
 |---|---|
-| W A S D | Move / throttle and steer at the helm |
-| Mouse | Look / aim (click to capture the mouse) |
+| W A S D | Move / throttle and rudder at the helm |
+| Mouse | Look (click to capture the mouse) |
 | E | Board, take or leave the helm, talk to Joe and Marta |
-| Left mouse | At the helm: fire the deck gun · on foot/deck: cast, strike, reel |
-| Right mouse | At the helm: fire the bow cannon · on foot/deck: reel in |
-| G | Loot a wreck alongside |
-| E (diving) | Open a treasure chest on the seabed, or dig up buried treasure |
-| Esc | The menu: resume, settings, the home dock, the title screen, and the **Audio** tab: a master volume and one each for the sea & nature, your boat's engine, fishing & effects and guns & explosions, mute and reset (kept in this browser) |
-| Q | At the helm: fire the harpoon at a giant fish · hold to cut the tether |
-| U | Harbour services (alongside the pier in your boat, on foot at the kiosk on the end of the main dock, or at a sea station) |
+| G | Make the towline fast to a vessel in reach · cast it off |
+| hold Q | Heave in on the winch |
+| hold Z | Pay out |
+| U | Harbour services (alongside the pier, at the dock kiosk or at a sea station) |
 | V | Boat camera, 1st / 3rd person |
 | R | Fishing rod |
 | B | Grab a bent stern rod (rod holder upgrade) |
-| Space | Also passes the catch cards and closes the cooler, shop and help panels |
 | I / Tab | Cooler and fish log |
-| K | High scores (the live board) |
+| K | High scores |
+| Esc | The menu: resume, settings, the home dock, the title screen, audio |
 | F1 | All controls and the guide |
 
 ## High scores
 
-A shared, live high-score board in the game's own [Firebase](https://firebase.google.com) project: its
+**Water Tug runs the board offline for now** (scores stay on this device): `LEADERBOARD_CONFIG.DATABASE_URL` in
+`src/game/HighScores.js` is empty, so it never writes to Water Wars' board. Give it a Realtime Database of its own
+to go online. Online, it is a shared, live high-score board in a [Firebase](https://firebase.google.com) project: its
 Realtime Database holds one row per captain (`/scores/<captain>`), read and written straight from the page
-over Firebase's REST API (no SDK). Captains are ranked by **lifetime earnings** (fish sold, bounties
-and plunder; spending doesn't lower it), with their fish caught, pirates sunk, giants landed, the furthest
+over Firebase's REST API (no SDK). Captains are ranked by **lifetime earnings** (spending doesn't
+lower it), with their fish caught, the furthest
 danger tier they reached, their boat and their total time at sea. While you play, your row syncs about every
 10 seconds and is marked active, so the board shows who is at sea right now (green rows). Open it with the
 **High Scores** button on the start screen or **K** in game; it refreshes every 15 seconds while open. If the
@@ -178,36 +87,31 @@ sea can never go down. (Until 1.22 the board was a [jsonbin.io](https://jsonbin.
 
 The game keeps itself up to date. Every build publishes `version.json`; the game checks it at start-up, every
 30 seconds and when you come back to the tab. On the loading or home screen a new release installs itself (an
-"Updating Water Wars" card, then a reload into the new version); while you play, a notice asks you to return
+"Updating Water Tug" card, then a reload into the new version); while you play, a notice asks you to return
 to the home screen, with a button that saves your progress and installs it. The version is in `package.json`.
 
 ## What's new on top of Tidewater
 
 | File | What it does |
 |---|---|
-| `src/game/combat/Combat.js` | Aiming and firing from the helm, hit tests, damage, ramming, sinking and respawn, wanted level, bounties, looting, harbour services |
-| `src/game/combat/NPCBoats.js` | The other boats: factions, hull paint, AI (cruise, fish, flee, attack, circle), their guns, wrecks and sinking |
-| `src/game/Diving.js` | Treasure diving: the sunken wrecks (placed from the seabed, the same for everyone), their chests and loot, treasure maps, air and blackouts, the sharks, the air bar |
-| `src/game/combat/Boss.js` | The bosses (one class, a config each): the Iron Kraken (the fishing ship's hull at 34 m, tier 3), the Black Tempest (the WaveCutter's hull at 28 m, tier 3) and the Crimson Corsair (the old launch's hull at 22 m, tier 2): clock-driven patrols, guns, shared health and plunder, health bars |
-| `src/game/PauseMenu.js` | The Escape menu: resume, settings, return to the home dock, exit to the title screen; its Audio tab (the volumes) |
-| `src/audio/AudioSettings.js` | The player's sound settings: the master volume, a volume for each group of sounds (sea & nature, boat, fishing & effects, guns & explosions) and mute; saved in the browser, applied to the soundscape's groups |
-| `src/game/combat/Leviathan.js` | The Leviathan, the night boss of the Deadwater: a sea monster (a Boss of her own kind) whose head surfaces after dark, with jointed tentacles that rise round your boat to slam it or grab it; hits on the tentacles and her head, cutting tentacles |
-| `src/game/combat/Missiles.js` | The Black Tempest's missiles: launch racks, homing with a limited turn rate and a committed final run, proximity fuse, blast damage, shooting them down |
-| `src/game/combat/CombatFX.js` | Tracers, cannon shells, muzzle flashes, fire, smoke, splinters, water splashes (through the ocean's spray particles) |
-| `src/game/combat/WeaponModels.js` | Procedural deck guns, cannons, the pirate flag and the coast-guard light bar |
-| `src/game/combat/CombatHUD.js` | Hull, gun heat, shells, wanted stars, crosshair, boat labels, minimap dots, the "Sunk!" screen |
-| `src/game/combat/CombatSFX.js` | Synthesised gunfire and explosions |
+| `src/game/tug/TowPhysics.js` | Towing physics, pure: `TowlineModel` (an elastic, damped hawser that goes slack, stalls the winch and parts past its breaking load) and `Hull2D` (a towed hull: resistance, lateral strips, the Munk moment, added mass, wind, moorings, grounding) |
+| `src/game/tug/Towing.js` | The towing game: the vessels in the sandbox, the towline coupled into the tug's 120 Hz substeps, hull contacts and knock damage, hitching (`G`), the winch (`Q` / `Z`), the snap |
+| `src/game/tug/Vessel.js`, `VesselTypes.js` | The vessels: barges (procedural), the freighter and the disabled boats (repainted boat models), their wave pose, integrity, leaking and sinking |
+| `src/game/tug/Towline.js` | The rope as drawn: hanging, taut, and whipping back when it parts |
+| `src/game/tug/TugOps.js` | The tug and the harbour (`game.ops`): the boat in use, the tow post, hull integrity, harbour services, the danger tiers |
+| `src/game/tug/TugHUD.js` | Line strain, line out, speed made good, the tow's integrity, vessel labels and minimap dots |
+| `src/game/tug/HullContact.js` | Hull outlines and the overlap test the contacts use |
+| `src/fx/MarineFX.js`, `src/audio/ImpactSFX.js` | Splashes, smoke, sparks; synthesised knocks, winch and line sounds |
+| `src/game/Diving.js` | Treasure diving: the sunken wrecks, their chests and loot, treasure maps, air, the sharks |
+| `src/game/Trawl.js`, `SternRods.js` | The trawl net and the stern rod holders |
+| `src/game/PauseMenu.js`, `src/audio/AudioSettings.js` | The Escape menu and the player's sound settings |
 | `src/game/BoatCatalog.js`, `Boats.js` | The boats you can buy (stats, model fitting) and their loader |
-| `src/game/DangerZones.js` | The three danger tiers, their buoys and rewards |
-| `src/game/Harbours.js` | Safe zones and the eight sea stations |
-| `src/game/Giants.js` | Giant fish: surfacing, the stern harpoon, the tether, towing and landing |
-| `src/game/FishTable.js`, `Bites.js` | The 40 species, rarity tiers, values and bite odds |
-| `src/game/HighScores.js` | The shared high-score board (the Firebase Realtime Database) and its screen |
-| `firebase/database.rules.json` | The Firebase Realtime Database's security rules for the high-score board |
+| `src/game/DangerZones.js`, `Harbours.js` | The distance tiers and their buoys; safe zones and the eight sea stations |
+| `src/game/FishTable.js`, `Bites.js` | The species, rarity tiers, values and bite odds |
+| `src/game/HighScores.js`, `firebase/database.rules.json` | The high-score board (offline until `LEADERBOARD_CONFIG.DATABASE_URL` is set) and its database rules |
 | `src/game/Multiplayer.js` | Open-world multiplayer: joining, sending your boat, drawing other players |
-| `src/version.js` | The version shown on the start screen |
-| `tools/boats/convert.mjs` | Converts the boat models (OBJ/FBX) into `public/models/boats/` (`node tools/boats/convert.mjs`) |
-| `src/game/Gear.js`, `GameState.js`, `GameHUD.js` | Upgrade tracks by category, hull / shells / wanted / pirate record in the save, the tabbed shop |
+| `src/game/Gear.js`, `GameState.js`, `GameHUD.js` | Upgrade tracks by category, the save, the tabbed shop |
+| `tools/boats/convert.mjs` | Converts the boat models (OBJ/FBX) into `public/models/boats/` |
 
 The rest (rendering engine, ocean, sky, world, audio, fishing) is Tidewater's. See below and `CREDITS.md`.
 
@@ -236,12 +140,12 @@ unchanged.
 |---|---|
 | Left half of the screen | A joystick where your thumb lands: walk, swim, throttle and steer. Push to the rim to run / boost |
 | Right half | Drag to look and aim |
-| **Cast** / **Fire** (big, red) | The left mouse button, held: cast and reel. Aboard a boat it says **Fire** (the deck gun), with a small *Cast* under it once the rod is out |
-| **Reel** / **Cannon** | The right mouse button, held: reel in. Aboard a boat it says **Cannon** (the bow cannon), with a small *Reel* under it |
+| **Cast** / **Heave** (big, red) | The left mouse button, held: cast and reel. Aboard with a towline on (and the rod away) it is **Heave** (`Q`, the winch) |
+| **Reel** / **Pay out** | The right mouse button, held: reel in. With a towline on it is **Pay out** (`Z`) |
 | **Use** | E: board, take the helm, talk, open chests |
 | **▲ / ▼** | Space / C, held: jump or swim up, crouch or dive |
 | **☰** | The menu (resume, settings, audio, the home dock) |
-| **⋯** | More: cooler, harbour services, loot, harpoon, trawl net, stern rod, rod, camera, right the boat, high scores, light, and **Controls**: the help sheet, in its touch version on a phone (F1 on a computer shows the keys) |
+| **⋯** | More: **towline** (`G`), cooler, harbour services, trawl net, stern rod, rod, camera, right the boat, high scores, light, and **Controls**: the help sheet, in its touch version on a phone (F1 on a computer shows the keys) |
 | The prompt | Tap the "E  Board boat" style prompt at the bottom to press its key |
 
 How it decides: a finger as the main pointer (`pointer: coarse`, no hover), or touch points on a phone-sized

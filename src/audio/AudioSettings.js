@@ -1,26 +1,26 @@
 // The player's sound settings (Water Wars 1.21): a master volume, a volume for each group of sounds, and
 // mute. Set in the Audio tab of the Escape menu (src/game/PauseMenu.js), M mutes; saved in this browser
-// (localStorage 'waterwars.audio') and applied to the soundscape (SoundScape.setBusVolume) at start-up.
+// (localStorage 'watertug.audio') and applied to the soundscape (SoundScape.setBusVolume) at start-up.
 //
 //   master    everything
 //   nature    the sea and the island: surf, wind, palms, birds, gulls, crickets, the reef underwater, the whale
 //   boat      your boat: the engine, the water rushing past the hull, slaps and spray
 //   effects   fishing and you: the rod and reel, the line, fish splashing, footsteps, swimming, coins
-//   combat    guns, cannons, hits, explosions and missiles
+//   impacts   working sounds: hulls bumping and grinding, the towline (the winch, a hawser groaning, parting)
 
 export const AUDIO_GROUPS = [
 	{ id: 'master', name: 'Master volume', hint: 'Everything' },
 	{ id: 'nature', name: 'Sea & nature', hint: 'Surf, wind, birds, the reef, the whale' },
 	{ id: 'boat', name: 'Boat engine', hint: 'Engine, hull and spray' },
 	{ id: 'effects', name: 'Fishing & effects', hint: 'Rod and reel, splashes, footsteps, coins' },
-	{ id: 'combat', name: 'Guns & explosions', hint: 'Gunfire, cannons, explosions, missiles' },
+	{ id: 'impacts', name: 'Impacts & machinery', hint: 'Hull knocks, the winch, the towline' },
 ];
 
 export const AUDIO_BUSES = AUDIO_GROUPS.filter( ( g ) => g.id !== 'master' ).map( ( g ) => g.id );
 
-export const AUDIO_DEFAULTS = Object.freeze( { master: 0.8, nature: 1, boat: 1, effects: 1, combat: 1, muted: false } );
+export const AUDIO_DEFAULTS = Object.freeze( { master: 0.8, nature: 1, boat: 1, effects: 1, impacts: 1, muted: false } );
 
-export const AUDIO_KEY = 'waterwars.audio';
+export const AUDIO_KEY = 'watertug.audio';
 
 const unit = ( v, d ) => ( typeof v === 'number' && Number.isFinite( v ) ? Math.max( 0, Math.min( 1, v ) ) : d );
 

@@ -96,7 +96,7 @@ app.init( ( p, text, until, ms ) => ui.setLoading( p, text, until, ms ) ).then( 
 
 	console.error( e );
 	// (1.23) no WebGPU: say which browsers have it, phones included
-	if ( e && ( e.code === 'no-webgpu' || e.code === 'no-adapter' ) ) ui.setLoadingError( `Water Wars needs WebGPU, which ${ e.code === 'no-webgpu' ? 'this browser doesn\'t have' : 'this device\'s graphics can\'t provide here' }. Try the latest Chrome or Edge (on a computer or an Android phone, Android 12 or newer) or Safari on iOS / iPadOS 26 or macOS 26 and newer.` );
+	if ( e && ( e.code === 'no-webgpu' || e.code === 'no-adapter' ) ) ui.setLoadingError( `Water Tug needs WebGPU, which ${ e.code === 'no-webgpu' ? 'this browser doesn\'t have' : 'this device\'s graphics can\'t provide here' }. Try the latest Chrome or Edge (on a computer or an Android phone, Android 12 or newer) or Safari on iOS / iPadOS 26 or macOS 26 and newer.` );
 	else ui.setLoadingError( 'Something went wrong: ' + e.message );
 
 } );

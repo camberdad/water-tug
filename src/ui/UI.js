@@ -1939,7 +1939,7 @@ export class UI {
 		this.sparkEl = stats.querySelector( '.tw-spark' );
 
 		const brand = h( 'div', 'tw-brand' );
-		brand.innerHTML = `${ brandMark() }<span class="tw-brand-name">WATER WARS</span>`;
+		brand.innerHTML = `${ brandMark() }<span class="tw-brand-name">WATER TUG</span>`;
 		this.modeEl = h( 'div', 'tw-mode is-empty', { role: 'status' } );
 		this.modeIco = h( 'span', 'tw-mode-ico' );
 		this.modeText = h( 'span', 'tw-mode-text' );
@@ -2152,17 +2152,16 @@ export class UI {
 					<section>
 						<h3>Interact</h3>
 						${ row( t( 'Use' ), 'Interact<small>Board, helm, step ashore, trade, open chests</small>' ) }
-						${ row( t( 'Cast' ), 'Cast, strike, reel<small>Hold to wind up / reel. On a boat it says Fire (Cast under it once the rod is out)</small>' ) }
-						${ row( t( 'Reel' ), 'Reel in an empty line<small>On a boat it says Cannon (Reel under it)</small>' ) }
+						${ row( t( 'Cast' ), 'Cast, strike, reel<small>Hold to wind up / reel. With a tow on it says Heave: hold to heave in the towline</small>' ) }
+						${ row( t( 'Reel' ), 'Reel in an empty line<small>With a tow on it says Pay out: hold to pay out the towline</small>' ) }
 						${ row( t( 'Prompt' ), 'Tap the prompt at the bottom<small>It presses the key it shows</small>' ) }
 						${ row( t( '☰' ), 'Menu<small>Resume, settings, audio, the home dock, the title screen</small>' ) }
 					</section>
 					<section>
-						<h3>Combat (at the helm)</h3>
-						${ row( t( 'Fire' ), 'Deck gun<small>Hold to fire, watch the heat</small>' ) }
-						${ row( t( 'Cannon' ), 'Bow cannon<small>Lobs a shell at the crosshair</small>' ) }
-						${ row( t( '⋯', 'Loot' ), 'Loot a wreck alongside' ) }
-						${ row( t( '⋯', 'Harpoon' ), 'Harpoon a giant fish<small>Hold it to cut the tether</small>' ) }
+						<h3>Towing (aboard the tug)</h3>
+						${ row( t( '⋯', 'Towline' ), 'Make fast / cast off<small>Bring the tow post within reach of a vessel’s bow or stern, moving with her</small>' ) }
+						${ row( t( 'Heave' ), 'Heave in the towline<small>Hold. The winch slows under load and stalls past its pull</small>' ) }
+						${ row( t( 'Pay out' ), 'Pay out the towline<small>Hold. A longer line is springier: it takes a snatch better</small>' ) }
 						${ row( t( '⋯', 'Right boat' ), 'Right a capsized boat' ) }
 					</section>
 					<section>
@@ -2202,11 +2201,11 @@ export class UI {
 						${ row( k( 'Esc' ), 'Menu: settings, back to the home dock, the title screen' ) }
 					</section>
 					<section>
-						<h3>Combat (at the helm)</h3>
-						${ row( k( 'LMB' ), 'Deck gun<small>Hold to fire, watch the heat</small>' ) }
-						${ row( k( 'RMB' ), 'Bow cannon<small>Lobs a shell at the crosshair, unlimited ammo</small>' ) }
-						${ row( k( 'G' ), 'Loot a wreck alongside' ) }
-						${ row( k( 'Q' ), 'Harpoon a giant fish<small>Hold Q to cut the tether</small>' ) }
+						<h3>Towing (aboard the tug)</h3>
+						${ row( k( 'G' ), 'Make fast / cast off the towline<small>Tow post within reach of a bow or stern, moving with her</small>' ) }
+						${ row( k( 'Q' ), 'Heave in<small>Hold. Slows under load, stalls past the winch’s pull</small>' ) }
+						${ row( k( 'Z' ), 'Pay out<small>Hold. Watch the strain bar: past its breaking load the line parts</small>' ) }
+						${ row( k( 'X' ), 'Right a capsized boat' ) }
 						${ row( k( 'U' ), 'Harbour services<small>Pier or sea station: repair, upgrades, boats</small>' ) }
 						${ row( k( 'F' ), 'Free camera' ) }
 						${ row( k( 'T' ), 'Pause time' ) }
@@ -2222,8 +2221,8 @@ export class UI {
 					</section>
 				</div>
 				<div class="tw-help-guide">
-					<span class="is-keys"><b>How to play:</b> fish and sell to Joe, or turn pirate: shoot boats, loot the wrecks, collect pirate bounties. Spend it on armour, engines, guns and gear from Marta or the harbour (U by the pier). Joe and Marta are on the map (lower right).</span>
-					<span class="is-touch"><b>How to play:</b> fish and sell to Joe, or turn pirate: shoot boats, loot the wrecks, collect pirate bounties. Spend it on armour, engines, guns and gear from Marta or the harbour (⋯ &gt; Services by the pier). Joe and Marta are on the map (top right).</span>
+					<span class="is-keys"><b>How to play:</b> take the tug out (E at the helm), bring her tow post up to a barge's or a broken-down boat's bow or stern and make fast (G). Take up the slack gently: a heavy tow takes the tug's whole pull to get going and keeps going when you stop. Watch the towline's strain: snatch it and it parts. Knocks dent both hulls. Fuel and repairs at the harbour (U by the pier).</span>
+					<span class="is-touch"><b>How to play:</b> take the tug out (Use at the helm), bring her tow post up to a barge's or a broken-down boat's bow or stern and make fast (⋯ &gt; Towline). Take up the slack gently: a heavy tow keeps going when you stop. Watch the towline's strain: snatch it and it parts. Fuel and repairs at the harbour (⋯ &gt; Services by the pier).</span>
 					<button type="button" class="gm-btn is-ghost tw-help-replay">Replay the guide</button>
 				</div>
 			</div>`;
@@ -2244,7 +2243,7 @@ export class UI {
 		el.innerHTML = `
 			<div class="tw-start-inner">
 				${ brandMark( 'tw-start-mark' ) }
-				<div class="tw-start-title">WATER WARS</div>
+				<div class="tw-start-title">WATER TUG</div>
 				<button type="button" class="tw-start-cta"><span class="tw-start-pulse" aria-hidden="true"></span>${ icon( 'mouse' ) }<span>Click to set sail</span></button>
 				<div class="tw-start-mp" style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:12px">
 					<input class="tw-start-name" maxlength="18" placeholder="Your captain name" aria-label="Your captain name (required)" required style="width:150px;height:36px;box-sizing:border-box;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.3);background:rgba(8,18,26,0.55);color:#eef6fb;font:500 14px Inter,system-ui,sans-serif;outline:none" />
@@ -2256,12 +2255,12 @@ export class UI {
 					<span><span class="tw-wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>Move</span>
 					<span><kbd class="tw-kbd-ico">${ icon( 'mouse' ) }</kbd>Look</span>
 					<span><kbd>E</kbd>Interact</span>
-					<span><kbd class="tw-kbd-ico">${ icon( 'mouse' ) }</kbd>Fire (at the helm)</span>
+					<span><kbd>G</kbd>Towline</span>
 					<span><kbd>H</kbd>Settings</span>
 					<span><kbd>F1</kbd>All controls</span>
 				</div>
 			</div>
-			<div class="tw-start-version" style="position:absolute;right:16px;bottom:12px;font:500 11px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.06em;color:rgba(255,255,255,0.5);pointer-events:none">Water Wars v${ VERSION }</div>`;
+			<div class="tw-start-version" style="position:absolute;right:16px;bottom:12px;font:500 11px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.06em;color:rgba(255,255,255,0.5);pointer-events:none">Water Tug v${ VERSION }</div>`;
 		this.root.append( el );
 
 	}
@@ -2649,7 +2648,7 @@ export class UI {
 		let saved = null;
 		try {
 
-			saved = localStorage.getItem( 'tidewater.ui.tab' );
+			saved = localStorage.getItem( 'watertug.ui.tab' );
 
 		} catch { /* storage unavailable */ }
 
@@ -2705,7 +2704,7 @@ export class UI {
 
 			try {
 
-				localStorage.setItem( 'tidewater.ui.tab', tab.id );
+				localStorage.setItem( 'watertug.ui.tab', tab.id );
 
 			} catch { /* storage unavailable */ }
 
@@ -3247,7 +3246,7 @@ export class UI {
 			const nameIn = el.querySelector( '.tw-start-name' );
 			try {
 
-				if ( nameIn && ! nameIn.value ) nameIn.value = localStorage.getItem( 'waterwars.name' ) || '';
+				if ( nameIn && ! nameIn.value ) nameIn.value = localStorage.getItem( 'watertug.name' ) || '';
 
 			} catch ( err ) { /* no storage */ }
 
@@ -3277,7 +3276,7 @@ export class UI {
 
 				try {
 
-					if ( nameIn ) localStorage.setItem( 'waterwars.name', this.startName );
+					if ( nameIn ) localStorage.setItem( 'watertug.name', this.startName );
 
 				} catch ( err ) { /* no storage */ }
 

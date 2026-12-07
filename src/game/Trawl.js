@@ -210,7 +210,7 @@ export class Trawl {
 	aboard() {
 
 		const p = this.app.player;
-		return ( p.mode === 'boat' || p.mode === 'deck' ) && ! ( this.game.combat && this.game.combat.dead );
+		return ( p.mode === 'boat' || p.mode === 'deck' ) && ! ( this.game.ops && this.game.ops.dead );
 
 	}
 
@@ -272,6 +272,14 @@ export class Trawl {
 		if ( this.state === 'out' ) return this.haul();
 		if ( this.state === 'in' ) return;
 		if ( game.hud && game.hud.sortOpen ) return;
+		// (Water Tug: the net and a towline would foul each other astern)
+		if ( game.towing && game.towing.line ) {
+
+			game.toast( 'Not with a tow on · cast off the towline (G) first', 2600 );
+			return;
+
+		}
+
 		const b = this.app.boatCtl.position, berth = this.app.boatCtl.berth.position;
 		if ( Math.hypot( b.x - berth.x, b.z - berth.z ) < DOCK_CLEAR ) {
 
@@ -342,7 +350,7 @@ export class Trawl {
 		}
 
 		// dead: the net is lost with what was in it; ashore / overboard: it comes straight in
-		if ( game.combat && game.combat.dead ) {
+		if ( game.ops && game.ops.dead ) {
 
 			this.items = [];
 			this.stow();
@@ -468,11 +476,11 @@ export class Trawl {
 	layLines() {
 
 		if ( ! this.group || this.state === 'stowed' ) return;
-		const app = this.app, boat = app.boat.group, combat = this.game.combat;
+		const app = this.app, boat = app.boat.group, ops = this.game.ops;
 		boat.updateWorldMatrix( true, true );
 		const back = _b.set( 0, 0, - 1 ).transformDirection( boat.matrixWorld ).setY( 0 ).normalize();
-		const stern = combat.mounts.stern;
-		const halfX = Math.max( 0.5, Math.min( 1.4, combat.hitHalf.x - 0.4 ) );
+		const stern = ops.mounts.stern;
+		const halfX = Math.max( 0.5, Math.min( 1.4, ops.hitHalf.x - 0.4 ) );
 		const sternW = boat.localToWorld( _w.set( 0, stern.y, stern.z ) );
 		// the rope: stern -> the middle of the warps -> the net's mouth, half the warp each (paid out at
 		// about 8 m/s while the net goes over, hauled back in as the warp shortens)

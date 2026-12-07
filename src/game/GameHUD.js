@@ -566,11 +566,7 @@ function describe( key, lv ) {
 		case 'engine': return `${ Math.round( lv.speedMul * 100 ) }% power`;
 		case 'hold': return `${ U.lb( lv.holdKg, 0 ) } of fish`;
 		case 'fuel': return U.gal( lv.fuelL );
-		case 'pumps': return lv.repairHPs ? `repairs ${ lv.repairHPs } hp/s out of combat` : 'no self-repair';
-		case 'gun': return `${ lv.gunDmg } dmg × ${ lv.gunRate }/s${ lv.gunBarrels > 1 ? ' (twin)' : '' } · ${ U.ft( lv.gunRange ) }`;
-		case 'cooling': return `cools ${ Math.round( lv.coolRate * 100 ) }%/s`;
-		case 'cannon': return lv.cannon ? `${ lv.canDmg } dmg · ${ U.ft( lv.canSplash ) } blast · ${ U.ft( lv.canRange ) }` : 'no cannon';
-		case 'locker': return `reloads ${ Math.round( lv.canRateMul * 100 ) }% as fast`;
+		case 'pumps': return lv.repairHPs ? `repairs ${ lv.repairHPs } hp/s after a while without a knock` : 'no self-repair';
 		case 'line': return `${ U.lb( lv.lineKg, 0 ) } breaking strain`;
 		case 'reel': return `${ lv.reelSpeed }× retrieve`;
 		case 'rod': return `casts ${ U.ft( lv.castM ) }`;
@@ -579,9 +575,6 @@ function describe( key, lv ) {
 		case 'trawl': return lv.trawlNet ? `up to ${ lv.netSize } a haul · fills ${ lv.netRate }× as fast (N at sea)` : 'no net';
 		case 'scuba': return `${ Math.floor( lv.airS / 60 ) }:${ String( lv.airS % 60 ).padStart( 2, '0' ) } of air · rated ${ lv.depthRating } m · swim ${ Math.round( lv.diveMul * 100 ) }%`;
 		case 'chum': return lv.biteMul < 1 ? `bites ${ Math.round( ( 1 / lv.biteMul - 1 ) * 100 ) }% sooner` : 'no chum';
-		case 'targeting': return lv.aimMul < 1 ? `${ Math.round( ( 1 - lv.aimMul ) * 100 ) }% tighter spread` : 'no aid';
-		case 'harpoon': return lv.harpoon ? `${ U.ft( lv.harpRange ) } · tires a giant ${ lv.harpPower }× as fast` : 'no harpoon';
-		case 'salvage': return lv.lootMul > 1 ? `+${ Math.round( ( lv.lootMul - 1 ) * 100 ) }% plunder` : 'no bonus';
 		default: return '';
 
 	}
@@ -592,7 +585,6 @@ GameHUD.prototype.renderShop = function () {
 
 	const s = this.game.state;
 	const v = this.vendor;
-	const combat = this.game.combat;
 	const dock = v.kind === 'dock';
 	const tabs = [ { id: 'services', name: 'Services' }, { id: 'boats', name: 'Boats' }, ...CATEGORIES, ...( dock ? [ { id: 'sell', name: 'Sell catch' } ] : [] ) ];
 	if ( ! tabs.some( ( t ) => t.id === this.shopTab ) ) this.shopTab = 'services';
@@ -607,15 +599,7 @@ GameHUD.prototype.renderShop = function () {
 		const dmg = s.stats.hullHP - s.hullHP;
 		rows += `<div class="gm-shop-row"><span>Hull repairs · $${ REPAIR_PRICE } / point<small>Hull: ${ Math.ceil( s.hullHP ) } of ${ s.stats.hullHP }</small></span>${ dmg > 0.5 ? `<button class="gm-btn" data-repair ${ s.money < REPAIR_PRICE ? 'disabled' : '' }>Repair · $${ s.repairCost() }</button>` : '<span class="gm-have">Shipshape</span>' }</div>`;
 
-		if ( s.wanted > 0 && combat ) {
-
-			const c = combat.fineCost();
-			rows += `<div class="gm-shop-row"><span>Pay off your fines · ${ '★'.repeat( s.wanted ) }<small>Clears your wanted level and calls off the coast guard</small></span><button class="gm-btn" data-fine ${ s.money < c ? 'disabled' : '' }>Pay · $${ c }</button></div>`;
-
-		}
-
-		const P = s.pirate;
-		foot = `<span class="gm-sub">${ P.piratesSunk } pirates sunk · ${ P.sunk } honest boats crippled · $${ P.plunder.toLocaleString() } plundered · $${ P.bounties.toLocaleString() } bounties</span>`;
+		foot = '<span class="gm-sub">Fuel up and patch the hull before a long tow</span>';
 
 	} else if ( tab === 'boats' ) {
 
@@ -635,7 +619,7 @@ GameHUD.prototype.renderShop = function () {
 			return `<div class="gm-shop-row gm-boat-row${ inUse ? ' is-current' : '' }"><span>${ b.name }<small>${ b.blurb }</small><small class="gm-boat-stats">${ stats }${ need }</small></span>${ btn }</div>`;
 
 		} ).join( '' );
-		foot = '<span class="gm-sub">Each boat has its own engine, armour, weapons and fittings: a new boat starts with the basics. A boat you switch to comes repaired and fuelled.</span>';
+		foot = '<span class="gm-sub">Each boat has its own engine, armour and fittings: a new boat starts with the basics. A boat you switch to comes repaired and fuelled.</span>';
 
 	} else if ( tab === 'sell' ) {
 
@@ -698,7 +682,6 @@ GameHUD.prototype.renderShop = function () {
 		if ( hp > 0 ) this.game.toast( `Hull patched · ${ Math.round( hp ) } points` );
 
 	};
-	if ( q( '[data-fine]' ) && combat ) q( '[data-fine]' ).onclick = () => combat.payFine();
 
 };
 

@@ -2,7 +2,7 @@
 // page, so after a release a player could be stuck on the old version. The game checks version.json
 // (published with every build, fetched uncached) against the version it is running:
 //   - on the loading screen or the home screen ("Click to set sail"), a new release installs itself:
-//     an "Updating Water Wars" card fills its bar, says "Update complete", and reloads into the new
+//     an "Updating Water Tug" card fills its bar, says "Update complete", and reloads into the new
 //     version (?v= makes the browser fetch the page afresh instead of the cached copy)
 //   - while playing, a notice: "There has been a new update published. Finish what you are doing and click
 //     here to return to the main menu." Clicking it saves your progress and installs the update
@@ -89,7 +89,7 @@ function freshUrl( version ) {
 
 }
 
-// the "Updating Water Wars" card: the bar fills, "Update complete", then the new version loads
+// the "Updating Water Tug" card: the bar fills, "Update complete", then the new version loads
 function applyUpdate( version, onBeforeReload = null ) {
 
 	if ( applying ) return;
@@ -113,7 +113,7 @@ function applyUpdate( version, onBeforeReload = null ) {
 	card.className = 'ww-update';
 	card.setAttribute( 'role', 'status' );
 	card.setAttribute( 'aria-live', 'polite' );
-	card.innerHTML = `<div class="ww-update-title">Updating Water Wars</div>
+	card.innerHTML = `<div class="ww-update-title">Updating Water Tug</div>
 		<div class="ww-update-track"><div class="ww-update-fill"></div></div>
 		<div class="ww-update-status">Loading v${ version }…</div>`;
 	document.body.append( card );

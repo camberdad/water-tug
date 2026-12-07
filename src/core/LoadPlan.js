@@ -16,7 +16,7 @@ export const TYPICAL = {
 	mobile: { webgpu: 0.6, atmosphere: 2, island: 3, village: 2, planting: 3, swell: 2, reef: 2, ocean: 3, prep: 2, compile: 8, warmup1: 60, warmup2: 20 },
 };
 
-export const LOAD_TIMES_KEY = 'waterwars.loadTimes.v1';
+export const LOAD_TIMES_KEY = 'watertug.loadTimes.v1';
 
 export class LoadPlan {
 

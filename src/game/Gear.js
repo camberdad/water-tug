@@ -2,7 +2,8 @@
 // gearStats( state.upgrades ), so buying a level is just state.upgrades[ key ]++ and the stats follow.
 //
 // Each track: levels[ 0 ] is what you start with; cost is the price of that level (0 for the first).
-// `cat` groups the tracks into the shop's tabs: 'fishing', 'boat', 'weapons'.
+// `cat` groups the tracks into the shop's tabs: 'boat', 'fishing', 'diving'. (Water Tug: the Water Wars weapons,
+// the harpoon and the salvage gear for plunder are gone; the tug upgrades of Phase 3 join the boat tab.)
 export const UPGRADES = {
 	// ---------------------------------------------------------------- fishing
 	line: { cat: 'fishing', name: 'Fishing line', levels: [
@@ -125,71 +126,10 @@ export const UPGRADES = {
 		{ cost: 20000, label: 'Repair drones (rapid self-repair)', repairHPs: 7 },
 		{ cost: 70000, label: 'Self-sealing nano hull', repairHPs: 14 },
 	] },
-	// a bigger crew and a crane over the side: more cash off every wreck you plunder
-	salvage: { cat: 'boat', name: 'Salvage gear', levels: [
-		{ cost: 0, label: 'Boat hook', lootMul: 1 },
-		{ cost: 4000, label: 'Boarding ladder and crowbars', lootMul: 1.25 },
-		{ cost: 15000, label: 'Salvage crane', lootMul: 1.5 },
-		{ cost: 50000, label: 'Professional salvage crew', lootMul: 2 },
-	] },
-
-	// ---------------------------------------------------------------- weapons
-	// the deck gun on the wheelhouse roof (left mouse at the helm); it never runs dry but it overheats
-	gun: { cat: 'weapons', name: 'Deck gun', levels: [
-		{ cost: 0, label: 'Rusty rifle', gunName: 'Rusty rifle', gunShort: 'RIFLE', gunDmg: 6, gunRate: 2.2, gunRange: 180, gunSpread: 0.012, gunHeat: 0.09, gunBarrels: 1 },
-		{ cost: 250, label: 'Lever-action carbine', gunName: 'Lever-action carbine', gunShort: 'CARBINE', gunDmg: 9, gunRate: 3.2, gunRange: 220, gunSpread: 0.009, gunHeat: 0.075, gunBarrels: 1 },
-		{ cost: 900, label: 'Deck machine gun', gunName: 'Deck machine gun', gunShort: 'MG', gunDmg: 6, gunRate: 9, gunRange: 240, gunSpread: 0.014, gunHeat: 0.03, gunBarrels: 1 },
-		{ cost: 2400, label: 'Twin machine guns', gunName: 'Twin machine guns', gunShort: 'TWIN MG', gunDmg: 7, gunRate: 15, gunRange: 260, gunSpread: 0.014, gunHeat: 0.022, gunBarrels: 2 },
-		{ cost: 6000, label: 'Rotary autocannon', gunName: 'Rotary autocannon', gunShort: 'ROTARY', gunDmg: 9, gunRate: 24, gunRange: 300, gunSpread: 0.011, gunHeat: 0.016, gunBarrels: 2 },
-		{ cost: 25000, label: 'Twin 20 mm autocannon', gunName: 'Twin 20 mm autocannon', gunShort: '20MM', gunDmg: 16, gunRate: 20, gunRange: 340, gunSpread: 0.01, gunHeat: 0.015, gunBarrels: 2 },
-		{ cost: 90000, label: 'Twin 30 mm naval autocannon', gunName: 'Twin 30 mm naval autocannon', gunShort: '30MM', gunDmg: 26, gunRate: 18, gunRange: 380, gunSpread: 0.009, gunHeat: 0.014, gunBarrels: 2 },
-	] },
-	cooling: { cat: 'weapons', name: 'Gun cooling', levels: [
-		{ cost: 0, label: 'Air cooled', coolRate: 0.35 },
-		{ cost: 300, label: 'Finned barrel', coolRate: 0.55 },
-		{ cost: 900, label: 'Water jacket', coolRate: 0.85 },
-		{ cost: 2200, label: 'Sea-water cooling loop', coolRate: 1.3 },
-		{ cost: 10000, label: 'Liquid-nitrogen cooling', coolRate: 2.0 },
-		{ cost: 35000, label: 'Cryogenic barrel jacket', coolRate: 3.2 },
-	] },
-	// sights and a fire-control computer: tighter groups at range
-	targeting: { cat: 'weapons', name: 'Targeting', levels: [
-		{ cost: 0, label: 'Iron sights', aimMul: 1 },
-		{ cost: 2500, label: 'Telescopic sight', aimMul: 0.75 },
-		{ cost: 10000, label: 'Gyro-stabilised mount', aimMul: 0.5 },
-		{ cost: 35000, label: 'Fire-control computer', aimMul: 0.3 },
-	] },
-	cannon: { cat: 'weapons', name: 'Bow cannon', levels: [
-		{ cost: 0, label: 'None', cannon: false, canDmg: 0, canRate: 0, canRange: 0, canSplash: 0 },
-		{ cost: 600, label: 'Swivel gun', cannon: true, canDmg: 40, canRate: 0.55, canRange: 200, canSplash: 4 },
-		{ cost: 1800, label: 'Deck cannon', cannon: true, canDmg: 75, canRate: 0.6, canRange: 260, canSplash: 6 },
-		{ cost: 5000, label: 'Naval gun', cannon: true, canDmg: 130, canRate: 0.7, canRange: 320, canSplash: 9 },
-		{ cost: 20000, label: 'Heavy naval gun', cannon: true, canDmg: 200, canRate: 0.8, canRange: 380, canSplash: 11 },
-		{ cost: 80000, label: 'Rail cannon', cannon: true, canDmg: 320, canRate: 0.9, canRange: 450, canSplash: 14 },
-	] },
-	// a harpoon gun on the stern (Q at the helm): for the giant fish that surface out at sea. Hit one
-	// and it is tethered to the boat: let it tire, then tow it into a harbour to sell
-	harpoon: { cat: 'weapons', name: 'Harpoon', levels: [
-		{ cost: 0, label: 'None', harpoon: false, harpRange: 0, harpPower: 0 },
-		{ cost: 15000, label: 'Hand harpoon', harpoon: true, harpRange: 45, harpPower: 1 },
-		{ cost: 60000, label: 'Harpoon gun', harpoon: true, harpRange: 75, harpPower: 1.7 },
-		{ cost: 180000, label: 'Explosive harpoon', harpoon: true, harpRange: 110, harpPower: 3 },
-	] },
-	// the cannon never runs out of shells once it is fitted: this track speeds up the reload
-	// (key kept as 'locker' so old saves keep their level)
-	locker: { cat: 'weapons', name: 'Cannon loader', levels: [
-		{ cost: 0, label: 'Hand loading', canRateMul: 1 },
-		{ cost: 200, label: 'Ammo hoist', canRateMul: 1.3 },
-		{ cost: 600, label: 'Autoloader', canRateMul: 1.7 },
-		{ cost: 1500, label: 'Belt-fed autoloader', canRateMul: 2.3 },
-		{ cost: 8000, label: 'Rapid autoloader', canRateMul: 3.0 },
-		{ cost: 30000, label: 'Quad-feed autoloader', canRateMul: 4.0 },
-	] },
 };
 
 export const CATEGORIES = [
 	{ id: 'boat', name: 'Boat' },
-	{ id: 'weapons', name: 'Weapons' },
 	{ id: 'fishing', name: 'Fishing' },
 	{ id: 'diving', name: 'Diving' },
 ];
@@ -214,8 +154,8 @@ export function nextLevel( upgrades, key ) {
 
 }
 
-// Water Wars 1.11: everything fitted to a boat (engine, armour, hold, tanks, pumps, salvage gear, every
-// weapon, the fish finder, deck lights, stern rod holders) is bought for each boat separately; your own
+// Water Wars 1.11: everything fitted to a boat (engine, armour, hold, tanks, pumps, the fish finder, deck
+// lights, stern rod holders) is bought for each boat separately; your own
 // tackle (rod, reel, line, bait, chum) goes with you onto every boat
 export const CAPTAIN_TRACKS = new Set( [ 'line', 'reel', 'rod', 'bait', 'chum', 'scuba' ] );
 export const isBoatTrack = ( key ) => !! UPGRADES[ key ] && ! CAPTAIN_TRACKS.has( key );

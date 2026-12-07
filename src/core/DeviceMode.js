@@ -5,7 +5,7 @@
 // src/core/GraphicsProfile.js). Desktop play is unchanged: mobile mode only switches things on.
 //
 //   override  'auto' (default) | 'mobile' | 'desktop': for testing and for players who want the other one.
-//             Kept in this browser (localStorage 'waterwars.mode'); ?mode=mobile|desktop|auto in the URL sets it.
+//             Kept in this browser (localStorage 'watertug.mode'); ?mode=mobile|desktop|auto in the URL sets it.
 //             Set from the settings panel (Performance > Device) or setOverride().
 //   auto      from the device's capabilities: a coarse primary pointer (a finger) and no hover, or touch points
 //             on a small screen without a mouse, means mobile; a fine pointer (a mouse or trackpad) means desktop.
@@ -17,7 +17,7 @@
 // listeners hear every change: onChange( ( mode, why ) => ... ).
 
 export const MODES = [ 'auto', 'mobile', 'desktop' ];
-export const MODE_KEY = 'waterwars.mode';
+export const MODE_KEY = 'watertug.mode';
 
 // the device's capabilities, from a window-like object (testable: pass a fake)
 export function readCaps( w = globalThis ) {

@@ -6,16 +6,16 @@
 //   left half of the screen   a floating joystick where the thumb lands: W A S D (walk, swim, throttle and
 //                             steer at the helm); pushed to the rim it adds Shift (run / boost)
 //   right half                drag to look and aim (the mouse's movement)
-//   Cast / Fire (big)         the left mouse button, held: cast and reel; aboard, fire the deck gun
-//   Reel / Cannon             the right mouse button, held: reel in; aboard, fire the bow cannon
-//                             (1.24.1) their words follow what they do: ashore Cast and Reel; aboard a boat Fire
-//                             (Cast under it, small, once the rod is out) and Cannon (Reel under it): buttonLabels()
+//   Cast (big)                the left mouse button, held: cast and reel
+//   Reel                      the right mouse button, held: reel in
+//                             (Water Tug) with a tow on, aboard, they are the winch: Heave (Q, held) and Pay out
+//                             (Z, held); their words and keys follow what they do: buttonLabels()
 //   Use                       E: board, take the helm, talk, open chests
 //   ▲ / ▼                     Space and C, held: jump / swim up, crouch / dive
 //   ☰ (top left)              Escape: the menu (resume, settings, audio, home dock)
 //   ⛶ (top left)              full screen (1.24: src/core/Fullscreen.js); not shown where the browser can't
 //                             (iPhone Safari)
-//   ⋯ (top left)              more: cooler, harbour services, loot, harpoon, trawl net, stern rod, rod,
+//   ⋯ (top left)              more: towline (G), cooler, harbour services, trawl net, stern rod, rod,
 //                             camera, high scores, flashlight, right the boat, and Controls (the help sheet,
 //                             its touch version: src/ui/UI.js _buildHelp)
 //   the prompt                tap the "E  Board boat" style prompt at the bottom to press its key
@@ -58,13 +58,13 @@ export function promptAction( label ) {
 
 }
 
-// what the two mouse buttons say: { action: { label, sub }, alt: { label, sub } } (sub '' for none).
-// aboard: at the helm or on deck; rod: the fishing rod is out
-export function buttonLabels( { aboard = false, rod = false } = {} ) {
+// what the two big buttons say and do: { action: { label, sub, key? }, alt: { label, sub, key? } } (sub '' for
+// none; key: a key held instead of the mouse button). aboard: at the helm or on deck; rod: the fishing rod is
+// out; towing: a towline is fast (Water Tug: the buttons work the winch, unless the rod is out)
+export function buttonLabels( { aboard = false, rod = false, towing = false } = {} ) {
 
-	return aboard
-		? { action: { label: 'Fire', sub: rod ? 'Cast' : '' }, alt: { label: 'Cannon', sub: 'Reel' } }
-		: { action: { label: 'Cast', sub: '' }, alt: { label: 'Reel', sub: '' } };
+	if ( aboard && towing && ! rod ) return { action: { label: 'Heave', sub: 'Q', key: 'KeyQ' }, alt: { label: 'Pay out', sub: 'Z', key: 'KeyZ' } };
+	return { action: { label: 'Cast', sub: '' }, alt: { label: 'Reel', sub: '' } };
 
 }
 
@@ -77,10 +77,9 @@ const MAIN = [
 ];
 
 const MORE = [
+	{ label: 'Towline', key: 'KeyG' },
 	{ label: 'Cooler', key: 'KeyI' },
 	{ label: 'Services', key: 'KeyU' },
-	{ label: 'Loot', key: 'KeyG' },
-	{ label: 'Harpoon', key: 'KeyQ' },
 	{ label: 'Trawl net', key: 'KeyN' },
 	{ label: 'Stern rod', key: 'KeyB' },
 	{ label: 'Rod', key: 'KeyR' },
@@ -396,19 +395,39 @@ export class TouchControls {
 
 	}
 
-	// the Cast / Fire and Reel / Cannon words, from where you are (only when they change)
+	// the big buttons' words and what they press (Cast / Reel, or the winch with a tow on), from where you are
+	// (only when they change, and never under a finger: the release goes to what was pressed)
 	updateLabels() {
 
 		const ctx = this.context ? this.context() : null;
 		const L = buttonLabels( ctx || {} );
 		const key = `${ L.action.label }|${ L.action.sub }|${ L.alt.label }|${ L.alt.sub }`;
 		if ( key === this._labelKey ) return;
+		const held = [ 'action', 'alt' ].some( ( id ) => {
+
+			const b = this.el.querySelector( `[data-id="${ id }"]` );
+			return b && b.classList.contains( 'is-down' );
+
+		} );
+		if ( held ) return;
 		this._labelKey = key;
 		for ( const id of [ 'action', 'alt' ] ) {
 
 			const b = this.el.querySelector( `[data-id="${ id }"]` );
 			if ( ! b ) continue;
 			const { label, sub } = L[ id ];
+			if ( L[ id ].key ) {
+
+				b.dataset.key = L[ id ].key;
+				delete b.dataset.mouse;
+
+			} else {
+
+				delete b.dataset.key;
+				b.dataset.mouse = id === 'action' ? 'left' : 'right';
+
+			}
+
 			b.querySelector( 'b' ).textContent = label;
 			const s = b.querySelector( 'small' );
 			if ( s ) {

@@ -2,8 +2,7 @@ import { FISH, fishValue, fishLengthCm, TROPHY_VALUE } from './FishTable.js';
 import { defaultUpgrades, gearStats, nextLevel, UPGRADES, FUEL_PRICE, REPAIR_PRICE, BOAT_TRACKS } from './Gear.js';
 import { BOATS, applyBoat } from './BoatCatalog.js';
 
-const SAVE_KEY = 'waterwars.save.v1';
-const PIRATE_STATS = () => ( { sunk: 0, looted: 0, plunder: 0, bounties: 0, piratesSunk: 0, deaths: 0 } );
+const SAVE_KEY = 'watertug.save.v1';
 
 // Everything the player owns: wallet, the fish in the cooler / hold, the fish log and the gear
 // levels. Saved to localStorage (per browser) after every change; storage can be missing or throw
@@ -14,7 +13,7 @@ export class GameState {
 
 		this.storage = storage;
 		this.money = 0;
-		this.earned = 0; // lifetime money made (fish sold, bounties, plunder): the high-score
+		this.earned = 0; // lifetime money made (tows, fish sold): the high-score
 		this.furthest = 0; // the most dangerous tier sailed into (0 = the harbour only)
 		this.inventory = []; // { id, species, kg, cm, value, caughtAt (game hours), record }
 		this.log = {}; // species -> { count, bestKg, bestCm }
@@ -26,9 +25,6 @@ export class GameState {
 		this.boatGear = {};
 		this.fuel = null; // litres left (null = full tank)
 		this.hull = null; // hull points left (null = fully repaired)
-		this.shells = 5; // cannon shells in the locker
-		this.wanted = 0; // 0..5 stars for piracy against honest boats (the coast guard hunts you from 2)
-		this.pirate = PIRATE_STATS();
 		this.boat = 'lobster'; // the boat in use (BoatCatalog)
 		this.boats = [ 'lobster' ]; // boats owned
 		// treasure diving (1.19): { opened: { chest id: unix s }, found: [ wreck ids ], maps: [ { id, tier, x, y, z } ] }
@@ -320,7 +316,7 @@ export class GameState {
 	toJSON() {
 
 		this.stashBoatGear();
-		return { v: 1, money: this.money, earned: this.earned, furthest: this.furthest, boatGear: this.boatGear, inventory: this.inventory, log: this.log, upgrades: this.upgrades, fuel: this.fuel, nextId: this._nextId, hull: this.hull, shells: this.shells, wanted: this.wanted, pirate: this.pirate, boat: this.boat, boats: this.boats, diving: this.diving };
+		return { v: 1, money: this.money, earned: this.earned, furthest: this.furthest, boatGear: this.boatGear, inventory: this.inventory, log: this.log, upgrades: this.upgrades, fuel: this.fuel, nextId: this._nextId, hull: this.hull, boat: this.boat, boats: this.boats, diving: this.diving };
 
 	}
 
@@ -339,9 +335,6 @@ export class GameState {
 		this.upgrades = { ...defaultUpgrades(), ...( d.upgrades || {} ) };
 		this.fuel = Number.isFinite( d.fuel ) ? d.fuel : null;
 		this.hull = Number.isFinite( d.hull ) ? d.hull : null;
-		this.shells = Number.isFinite( d.shells ) ? d.shells : 5;
-		this.wanted = Number.isFinite( d.wanted ) ? d.wanted : 0;
-		this.pirate = { ...PIRATE_STATS(), ...( d.pirate && typeof d.pirate === 'object' ? d.pirate : {} ) };
 		const dv = d.diving && typeof d.diving === 'object' ? d.diving : {};
 		this.diving = {
 			opened: dv.opened && typeof dv.opened === 'object' ? dv.opened : {},
@@ -414,9 +407,6 @@ export class GameState {
 		this.boatGear = {};
 		this.fuel = null;
 		this.hull = null;
-		this.shells = 5;
-		this.wanted = 0;
-		this.pirate = PIRATE_STATS();
 		this.boat = 'lobster';
 		this.boats = [ 'lobster' ];
 		this.diving = { opened: {}, found: [], maps: [] };

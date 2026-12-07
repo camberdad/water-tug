@@ -7,7 +7,7 @@
 	     version.json and reloads into a new release by itself (src/core/UpdateCheck.js) -->
 	<meta http-equiv="Cache-Control" content="no-cache, must-revalidate" />
 	<meta http-equiv="Pragma" content="no-cache" />
-	<title>Water Wars</title>
+	<title>Water Tug</title>
 	<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
 	<link rel="preload" as="image" href="ui/keyart-720.jpg" imagesrcset="ui/keyart-720.jpg 1280w, ui/keyart.jpg 2560w" imagesizes="100vw" />
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,14 +28,14 @@
 <body>
 	<div id="app"></div>
 	<div id="fps">-- fps</div>
-	<div id="loader" role="status" aria-live="polite" aria-label="Loading Water Wars">
+	<div id="loader" role="status" aria-live="polite" aria-label="Loading Water Tug">
 		<img class="loader-art" src="ui/keyart-720.jpg" srcset="ui/keyart-720.jpg 1280w, ui/keyart.jpg 2560w" sizes="100vw" alt="" decoding="async" fetchpriority="high" onload="this.classList.add('is-in')" />
 		<div class="loader-scrim"></div>
 		<div class="loader-inner">
 			<div class="loader-brand">
-				<p class="loader-kicker">Fish or fight</p>
-				<h1 class="loader-title">WATER WARS</h1>
-				<p class="loader-tagline">Fish the reef for an honest living, or run down the other boats, shoot them dead in the water and plunder what they carry.</p>
+				<p class="loader-kicker">Work the harbour</p>
+				<h1 class="loader-title">WATER TUG</h1>
+				<p class="loader-tagline">Make fast to barges and broken-down boats, take up the strain gently, and bring them home without parting the line.</p>
 			</div>
 			<div class="loader-panel">
 				<div class="loader-row">
@@ -44,43 +44,26 @@
 				</div>
 				<div class="loader-bar"><div class="loader-fill"></div><div class="loader-glint"></div></div>
 				<div class="loader-note">The first launch compiles the shaders and can take a minute or two. Later visits load much faster.</div>
-				<div class="loader-version" style="margin-top:10px;font:500 11px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.06em;color:rgba(255,255,255,0.55)">Water Wars v%VITE_APP_VERSION%</div>
+				<div class="loader-version" style="margin-top:10px;font:500 11px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.06em;color:rgba(255,255,255,0.55)">Water Tug v%VITE_APP_VERSION%</div>
 				<div class="loader-tips">
 					<span class="loader-tip-label">Tip</span>
 					<div class="loader-tip-list">
-						<p class="loader-tip">Press <kbd>R</kbd> for the rod. Hold the left mouse button to wind up, release to cast: the longer you hold, the farther it goes.</p>
-						<p class="loader-tip">Watch the bobber. A few nibbles, then it's pulled under: click the left mouse button that moment to set the hook.</p>
-						<p class="loader-tip">In a fight, hold to reel but keep the line tension in the green. Ease off when the fish runs, or the line snaps.</p>
-						<p class="loader-tip">What bites depends on where you fish: the shallows, the reef, the deep water past the drop-off, and the time of day.</p>
-						<p class="loader-tip">Joe at the fish stand by the pier buys your catch. Fish are worth more by weight, so bring the big ones in.</p>
-						<p class="loader-tip">Marta at the boathouse sells upgrades: stronger line, a faster reel, a bigger hold, more fuel and a fish finder.</p>
-						<p class="loader-tip">Press <kbd>E</kbd> at the boat to board, at the wheel to take the helm, and again to step away and walk the deck.</p>
-						<p class="loader-tip">At the helm, the <b>left mouse button</b> fires your deck gun at the crosshair. It overheats, so fire in bursts.</p>
-						<p class="loader-tip">Shoot a boat until it burns, pull alongside and press <kbd>G</kbd> to plunder its cash and fish. Your guns never run out of ammo.</p>
-						<p class="loader-tip">The sea gets more dangerous the further you sail from the docks: <b>Coastal Waters</b>, then the <b>Open Sea</b> past the amber buoys, then the <b>Deadwater</b> past the red ones. Further out: tougher pirates, rarer fish, bigger plunder.</p>
-						<p class="loader-tip">Save up for a new boat: an open workboat, a steel trawler, an old fishing launch, a fast sport-fisher, a deep-sea fishing ship, the WaveCutter speedboat or, for $2,500,000, a 40 m superyacht. They're in the <b>Boats</b> tab at Marta's or the harbour. Each boat is upgraded separately; your rod, reel and line go with you.</p>
-						<p class="loader-tip">Attacking fishing boats and traders makes you wanted. From two stars the coast guard comes after you. Pirates carry a bounty.</p>
-						<p class="loader-tip">Press <kbd>U</kbd> by the pier or at one of the sea stations and outposts for harbour services: repairs, upgrades, boats, and they buy your catch. They are all safe zones.</p>
-						<p class="loader-tip">Whale-sized <b>giant fish</b> surface out at sea. Fit a harpoon, press <kbd>Q</kbd> at the helm to spear one from the stern, let it tire, and tow it into a harbour for a payout of up to $312,000. They are rare close in and common in the Deadwater.</p>
-						<p class="loader-tip">The <b>High Scores</b> board is live: every captain ranked by lifetime earnings, with who is at sea right now. Press <kbd>K</kbd> in game.</p>
-						<p class="loader-tip">Every fish has a rarity, from common to <b>legendary</b>: a legendary catch is worth $108,000 to $144,000. The rare ones are scarce near the docks and bite far more often the further out you sail.</p>
-						<p class="loader-tip">Buy <b>stern rod holders</b> and up to three extra rods fish off the back of the boat while it is stopped, out in the Open Sea and the Deadwater. When one bends over, press <kbd>B</kbd> to grab it.</p>
-						<p class="loader-tip">The <b>Crimson Corsair</b>, a pirate gunship, patrols the Open Sea (the orange skull on the minimap): a good first boss, worth <b>$150,000</b>. Press <kbd>Esc</kbd> for the menu: settings, or sail straight back to the home dock when you're out of a fight.</p>
-						<p class="loader-tip">The <b>Black Tempest</b>, a pirate missile boat, roams the far side of the Deadwater (the purple skull on the minimap). Her big, slow missiles home on you: turn hard across one's path as it closes in, outrun it, or shoot it down. Sit still and it hits for 300. Sinking her pays <b>$1,000,000</b>.</p>
-						<p class="loader-tip">After dark a sea monster, the <b>Leviathan</b>, rises in the north of the Deadwater (the green eye on the minimap). Her tentacles rise round your boat: when one rears up, steer out from under it, and shoot any that grabs you. Killing her pays <b>$1,500,000</b>.</p>
-						<p class="loader-tip">The <b>Iron Kraken</b>, a pirate warship with 85,000 hp, patrols the Deadwater (the red skull on the minimap). Bring your best guns: she fires back, and sinking her pays <b>$600,000</b>. In multiplayer, team up and share the plunder.</p>
-						<p class="loader-tip">Pirates hit harder the further out you go: buy more <b>firepower</b> in the <b>Weapons</b> tab. A bigger deck gun, gun cooling and targeting, and a bow cannon on the <b>right mouse button</b> keep them off your boat.</p>
-						<p class="loader-tip"><b>Hull armour</b> and <b>damage control</b> keep you afloat in a fight. Armour adds hull points; damage control patches the hull by itself once the shooting stops.</p>
-						<p class="loader-tip"><b>Stern rod holders</b> are steady income: up to three extra rods fish off the back of the boat while you're stopped out at sea. Add chum and better bait and they bite sooner and bring up rarer fish.</p>
-						<p class="loader-tip">Upgrade your <b>engine</b> to outrun pirates and the coast guard. Each boat has its own engine, armour and weapons: a new boat starts with the basics.</p>
-						<p class="loader-tip">Better <b>bait & lures</b> bring up rare, epic and legendary fish more often; <b>chum</b> makes every bite come sooner. Both work on your stern rods too.</p>
-						<p class="loader-tip">Sell your catch before you take on pirates: a sunk boat loses what's in its hold. Harbour services and every outpost buy fish.</p>
-						<p class="loader-tip">Press <kbd>Space</kbd> to pass a catch card or close a menu, and <kbd>E</kbd> near the wheel or in the middle of any boat to take the helm.</p>
-						<p class="loader-tip">A <b>trawl net</b> fills with fish, crabs and lobster while you tow it slowly. Press <kbd>N</kbd> to haul it in, and set any dolphins, seals, turtles or manatees free before you keep the rest.</p>
-						<p class="loader-tip">Sunken <b>wrecks</b> lie on the seabed out in the danger tiers. Your fish finder spots them; go over the side, dive with <kbd>C</kbd> and press <kbd>E</kbd> to open the chests. Better <b>scuba gear</b> means more air, and look out for sharks.</p>
-						<p class="loader-tip">Too loud, or can't hear the sea for the engine? Press <kbd>Esc</kbd> and open the <b>Audio</b> tab: a volume for the sea and nature, your boat, fishing and the guns. <kbd>M</kbd> mutes it all.</p>
-						<p class="loader-tip">On a phone or tablet: the left of the screen is a joystick, drag on the right to look, and the buttons cast, reel and use (on a boat they fire the guns). <b>⋯</b> has the rest. Turn your phone sideways for the best view.</p>
-						<p class="loader-tip">Press <kbd>I</kbd> for your cooler and the fish log. Deck lights from Marta let you fish after dark.</p>
+						<p class="loader-tip">Press <kbd>E</kbd> at the tug to board, at the wheel to take the helm. The barges, the freighter and the boats in trouble are all on the minimap.</p>
+						<p class="loader-tip">Bring the yellow <b>tow post</b> on your stern up to a vessel's <b>bow or stern</b>, moving with her, and press <kbd>G</kbd> to make the towline fast. <kbd>G</kbd> again casts it off.</p>
+						<p class="loader-tip">Hold <kbd>Q</kbd> to heave in the towline, <kbd>Z</kbd> to pay it out. The winch slows under load and stalls when the pull is too much for it.</p>
+						<p class="loader-tip">Take up the slack <b>gently</b>. A line snatched taut takes a shock load: past its breaking strain for a moment, it <b>parts</b>. The strain bar top right shows how close you are.</p>
+						<p class="loader-tip">A long towline is springy and rides out a jerk. A short one is stiff: it snatches hard, but it keeps the tow close in tight water.</p>
+						<p class="loader-tip">A loaded container barge weighs over 200 tonnes. It takes your tug's whole pull to get her moving, and she <b>keeps going</b> when you stop: ease off early or she'll run you down.</p>
+						<p class="loader-tip">Barges with skegs track straight behind you. A hull without them <b>sheers</b> about on the end of the line: tow slower and keep the line long.</p>
+						<p class="loader-tip">Hull on hull hurts both boats: a gentle nudge is free, anything harder dents your tug and the tow. Smoke means a hull is badly knocked about.</p>
+						<p class="loader-tip">Boats that have broken down drift with the wind. Let one blow onto the rocks and she'll ground: a tug can drag a small boat off, a heavy one is stuck fast.</p>
+						<p class="loader-tip">Too hard a pull can heel your tug right over. Press <kbd>X</kbd> to right her.</p>
+						<p class="loader-tip">The sea gets rougher the further you go from the docks: <b>Coastal Waters</b>, then the <b>Open Sea</b> past the amber buoys, then <b>Deep Water</b> past the red ones. Waves push a tow about.</p>
+						<p class="loader-tip">Press <kbd>U</kbd> by the pier or at one of the sea stations for harbour services: fuel and repairs. They are all safe water.</p>
+						<p class="loader-tip">Press <kbd>Esc</kbd> for the menu: settings, the Audio tab (a volume for the sea, your engine, effects and the hull knocks and towline) or straight back to the home dock (not with a tow on).</p>
+						<p class="loader-tip">The fishing gear is still aboard: <kbd>R</kbd> for the rod, <kbd>B</kbd> for a bent stern rod, <kbd>N</kbd> for the trawl net (not with a tow on), and <kbd>C</kbd> to dive.</p>
+						<p class="loader-tip">On a phone or tablet: the left of the screen is a joystick, drag on the right to look. With a tow on, the big buttons are the winch: Heave and Pay out. <b>⋯</b> has the towline and the rest.</p>
+						<p class="loader-tip">Joe at the fish stand by the pier still buys any catch, and Marta at the boathouse still sells diesel.</p>
 					</div>
 					<script>
 						// The tips take turns, 6 s each, however many there are (Water Wars 1.15.3: the CSS cycle was written

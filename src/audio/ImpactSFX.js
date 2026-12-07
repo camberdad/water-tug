@@ -1,18 +1,27 @@
-// Synthesised gunfire for Water Wars (the field-recording bank has no guns): filtered noise bursts
-// with a low thump, routed into the soundscape's "near" bus (the Guns & explosions volume, 1.21) so the
-// master volume and mute apply.
-// Quietly does nothing until the soundscape has an AudioContext (after the first click).
+// Water Tug: synthesised working sounds the field-recording bank has none of (Water Wars' gunfire synth,
+// re-voiced): hulls bumping and grinding, steel clanks, a towline parting, the winch. Filtered noise
+// bursts with a falling sine body, routed into the soundscape's "near" bus (the Impacts & machinery
+// volume) so the master volume and mute apply. Quietly does nothing until the soundscape has an
+// AudioContext (after the first click).
 
 const PRESETS = {
-	rifle: { len: 0.32, hp: 900, lp: 7000, gain: 0.55, thump: 120, thumpGain: 0.5, decay: 0.07 },
-	mg: { len: 0.18, hp: 700, lp: 6000, gain: 0.4, thump: 95, thumpGain: 0.45, decay: 0.045 },
-	cannon: { len: 1.6, hp: 40, lp: 1100, gain: 1.0, thump: 55, thumpGain: 1.0, decay: 0.35 },
-	explosion: { len: 2.2, hp: 30, lp: 900, gain: 1.0, thump: 42, thumpGain: 1.0, decay: 0.55 },
-	hit: { len: 0.25, hp: 300, lp: 3000, gain: 0.5, thump: 180, thumpGain: 0.6, decay: 0.06 },
-	clank: { len: 0.3, hp: 1800, lp: 9000, gain: 0.35, thump: 900, thumpGain: 0.25, decay: 0.08 },
+	// a fendered nudge: soft, low
+	bump: { len: 0.35, hp: 60, lp: 900, gain: 0.55, thump: 70, thumpGain: 0.7, decay: 0.12, reach: 40 },
+	// hull on hull, hard: a crunch with a deep body
+	crunch: { len: 0.9, hp: 80, lp: 2200, gain: 0.9, thump: 48, thumpGain: 0.9, decay: 0.25, reach: 70 },
+	// running aground / scraping rock
+	grind: { len: 1.4, hp: 150, lp: 1400, gain: 0.6, thump: 38, thumpGain: 0.5, decay: 0.6, reach: 60 },
+	// steel on steel
+	clank: { len: 0.3, hp: 1800, lp: 9000, gain: 0.35, thump: 900, thumpGain: 0.25, decay: 0.08, reach: 35 },
+	// a towline parting under load: a whip crack, then the thrash of the loose end
+	snap: { len: 0.6, hp: 1200, lp: 12000, gain: 1.0, thump: 260, thumpGain: 0.6, decay: 0.05, reach: 90 },
+	// the winch drum: one ratchet tick
+	tick: { len: 0.06, hp: 2500, lp: 8000, gain: 0.18, thump: 1400, thumpGain: 0.08, decay: 0.02, reach: 25 },
+	// a heavy hawser coming taut: a short groan
+	groan: { len: 0.7, hp: 90, lp: 600, gain: 0.35, thump: 62, thumpGain: 0.45, decay: 0.4, reach: 40 },
 };
 
-export class CombatSFX {
+export class ImpactSFX {
 
 	constructor( app ) {
 
@@ -50,17 +59,17 @@ export class CombatSFX {
 
 	}
 
-	// kind: rifle | mg | cannon | explosion | hit | clank; pos (world) for distance attenuation
-	shot( pos, kind = 'rifle', volume = 1 ) {
+	// kind: one of PRESETS; pos (world) for distance attenuation; volume 0..1+
+	play( pos, kind = 'bump', volume = 1 ) {
 
 		const ctx = this.ctx;
 		if ( ! ctx ) return;
-		const P = PRESETS[ kind ] || PRESETS.rifle;
+		const P = PRESETS[ kind ] || PRESETS.bump;
 		const cam = this.app.camera.position;
 		const d = pos ? Math.hypot( pos.x - cam.x, pos.y - cam.y, pos.z - cam.z ) : 0;
-		const att = 1 / ( 1 + d / ( kind === 'cannon' || kind === 'explosion' ? 90 : 35 ) );
+		const att = 1 / ( 1 + d / P.reach );
 		if ( att < 0.02 ) return;
-		// voice limit: at most ~24 shots a second get through
+		// voice limit: a handful a moment (a grinding contact asks every frame)
 		const now = ctx.currentTime;
 		if ( now - this._t > 0.05 ) {
 
@@ -69,7 +78,7 @@ export class CombatSFX {
 
 		}
 
-		if ( ++ this._n > ( kind === 'mg' ? 2 : 4 ) ) return;
+		if ( ++ this._n > 3 ) return;
 
 		const out = this.app.audio.near;
 		const g = ctx.createGain();
@@ -77,7 +86,7 @@ export class CombatSFX {
 		g.gain.setValueAtTime( vol, now );
 		g.gain.exponentialRampToValueAtTime( Math.max( 1e-4, vol * 0.25 ), now + P.decay );
 		g.gain.exponentialRampToValueAtTime( 1e-4, now + P.len );
-		// far shots lose their crack
+		// far sounds lose their edge
 		const lp = ctx.createBiquadFilter();
 		lp.type = 'lowpass';
 		lp.frequency.value = P.lp * ( 0.35 + 0.65 * att );
