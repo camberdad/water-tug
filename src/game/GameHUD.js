@@ -1,3 +1,4 @@
+import { offerLine } from './tug/JobBoard.js';
 import { FISH, fishLengthCm, TIERS } from './FishTable.js';
 import { UPGRADES, CATEGORIES, nextLevel, FUEL_PRICE, REPAIR_PRICE, isBoatTrack } from './Gear.js';
 import { FishPortrait } from './FishPortrait.js';
@@ -586,13 +587,35 @@ GameHUD.prototype.renderShop = function () {
 	const s = this.game.state;
 	const v = this.vendor;
 	const dock = v.kind === 'dock';
-	const tabs = [ { id: 'services', name: 'Services' }, { id: 'boats', name: 'Boats' }, ...CATEGORIES, ...( dock ? [ { id: 'sell', name: 'Sell catch' } ] : [] ) ];
-	if ( ! tabs.some( ( t ) => t.id === this.shopTab ) ) this.shopTab = 'services';
+	// (Water Tug: the job board comes first at harbour services)
+	const tabs = [ ...( dock && this.game.jobs ? [ { id: 'jobs', name: 'Jobs' } ] : [] ), { id: 'services', name: 'Services' }, { id: 'boats', name: 'Boats' }, ...CATEGORIES, ...( dock ? [ { id: 'sell', name: 'Sell catch' } ] : [] ) ];
+	if ( ! tabs.some( ( t ) => t.id === this.shopTab ) ) this.shopTab = tabs[ 0 ].id;
 	const tab = this.shopTab;
 	const tabBar = `<div class="gm-tabs">${ tabs.map( ( t ) => `<button class="gm-tab${ t.id === tab ? ' is-on' : '' }" data-tab="${ t.id }">${ t.name }</button>` ).join( '' ) }</div>`;
 	let rows = '';
 	let foot = '<span class="gm-sub">Upgrades take effect at once</span>';
-	if ( tab === 'services' ) {
+	if ( tab === 'jobs' ) {
+
+		const J = this.game.jobs, c = s.career;
+		const KIND = { haul: 'Barge hauling', rescue: 'Rescue & salvage', pilot: 'Harbour piloting' };
+		if ( J.active ) {
+
+			const j = J.active;
+			rows += `<div class="gm-shop-row gm-boat-row is-current"><span>On the job: ${ j.title } · ${ j.vessel.name }<small>${ offerLine( j ) }</small><small class="gm-boat-stats">Pay as it stands: $${ J.payNow( j ).toLocaleString() } of $${ j.pay.toLocaleString() }</small></span><button class="gm-btn is-ghost" data-abandon>Give up</button></div>`;
+
+		}
+
+		rows += J.offers.map( ( j ) => {
+
+			const can = J.canTake( j );
+			const btn = can.ok ? `<button class="gm-btn" data-job="${ j.id }">Take · $${ j.pay.toLocaleString() }</button>` : `<button class="gm-btn" disabled title="${ can.why }">$${ j.pay.toLocaleString() }</button>`;
+			const why = can.ok ? '' : `<small class="gm-boat-stats"><b>${ can.why }</b></small>`;
+			return `<div class="gm-shop-row gm-boat-row"><span>${ KIND[ j.kind ] }: ${ j.title } <em class="gm-lvl">+${ j.rep } rep</em><small>${ j.blurb }</small><small class="gm-boat-stats">${ offerLine( j ) }</small>${ why }</span>${ btn }</div>`;
+
+		} ).join( '' ) || '<div class="gm-empty">No work just now. Check back soon.</div>';
+		foot = `<span class="gm-sub">Reputation <b>${ c.rep }</b> · ${ c.jobs } job${ c.jobs === 1 ? '' : 's' } done · knocks and lateness come off the pay · new jobs in ${ Math.max( 1, Math.ceil( J.offersT / 60 ) ) } min</span>`;
+
+	} else if ( tab === 'services' ) {
 
 		const missing = s.stats.fuelL - s.fuelL;
 		rows += `<div class="gm-shop-row"><span>Diesel · ${ U.perGallon( FUEL_PRICE ) } / gal<small>Tank: ${ U.gal( s.fuelL ).replace( ' gal', '' ) } of ${ U.gal( s.stats.fuelL ) }</small></span>${ missing > 0.5 ? `<button class="gm-btn" data-fuel ${ s.money < FUEL_PRICE ? 'disabled' : '' }>Fill · $${ s.refuelCost() }</button>` : '<span class="gm-have">Full</span>' }</div>`;
@@ -661,6 +684,19 @@ GameHUD.prototype.renderShop = function () {
 
 	};
 	for ( const b of this.stand.querySelectorAll( '[data-buy]' ) ) b.onclick = () => this.game.buy( b.dataset.buy );
+	for ( const b of this.stand.querySelectorAll( '[data-job]' ) ) b.onclick = () => {
+
+		if ( this.game.jobs.accept( b.dataset.job ) ) this.closeStand();
+		else this.renderShop();
+
+	};
+	const giveUp = this.stand.querySelector( '[data-abandon]' );
+	if ( giveUp ) giveUp.onclick = () => {
+
+		this.game.jobs.abandon();
+		this.renderShop();
+
+	};
 	for ( const b of this.stand.querySelectorAll( '[data-buyboat]' ) ) b.onclick = () => {
 
 		const boat = s.buyBoat( b.dataset.buyboat );

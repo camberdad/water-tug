@@ -69,14 +69,14 @@ const CARDS = [
 	{
 		eyebrow: 'Welcome to Water Tug',
 		title: 'Your harbour, your tug',
-		body: `<p>You run a <b>tug</b> out of the island harbour. Barges sit at their moorings, a <b>freighter</b> lies at anchor off the point, and boats have <b>broken down</b> out on the water waiting for a tow. Take the helm, get a line on them and bring them where they need to go.</p>
+		body: `<p>You run a <b>tug</b> out of the island harbour. The <b>job board</b> at harbour services (<b>U</b> by the pier) has the work: barges to haul between the berths and the sea stations, boats <b>broken down</b> or aground out on the water, and freighters to bring in to the deepwater berth. Take a job, get a line on her and bring her in.</p>
 			<p>Towing is a heavy job: a loaded barge outweighs your tug many times over. It takes your whole pull to get her moving, and once she's moving she <b>keeps going</b> when you stop. Hit her and both hulls take the knock. Snatch the towline taut and it can <b>part</b>.</p>`,
 	},
 	{
 		eyebrow: 'Towing',
 		title: 'Make fast, take the strain',
 		body: `<div class="gm-guide-list">
-			${ row( k( 'G' ), 'Bring your <b>tow post</b> (the yellow bollard on the stern) close to a vessel’s <b>bow or stern</b>, moving with her, and make the towline fast. G again casts it off' ) }
+			${ row( k( 'G' ), 'Bring your <b>tow post</b> (the yellow bollard on the stern) close to a vessel’s <b>bow or stern</b>, moving with her, and make the towline fast. Nose your bow up to a bitt for the <b>bow line</b>. G with nothing in reach casts off' ) }
 			${ row( k( 'Hold', 'Q' ), '<b>Heave in</b> on the winch. It slows under load and stalls past its pull' ) }
 			${ row( k( 'Hold', 'Z' ), '<b>Pay out</b>. A long line is springy and takes a jerk well; a short one is stiff and snatches hard' ) }
 			${ row( k( 'W' ), 'Take up the slack <b>gently</b>. The <b>strain bar</b> (top right) shows the pull against the line’s breaking load: past it for a moment, the line parts' ) }
@@ -85,7 +85,7 @@ const CARDS = [
 			${ row( k( 'U' ), '<b>Harbour services</b> alongside the pier, at the dock kiosk or at the sea stations: fuel and repairs' ) }
 			${ row( k( 'Esc' ), '<b>Menu</b>: resume, settings, <b>return to the home dock</b> (not with a tow on) or exit to the title screen. Its <b>Audio</b> tab sets the volumes (M mutes)' ) }
 		</div>
-		<p style="margin:var(--tw-2) 0 0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">The sea gets rougher further out: three bands around the harbour marked by buoys, <b style="color:#e8d24a">Coastal Waters</b>, the <b style="color:#ff9a3a">Open Sea</b> and <b style="color:#ff4a3a">Deep Water</b>. The vessels show on the minimap: barges orange, ships blue, boats in trouble red, your tow ringed in teal. The old fishing gear is still aboard: the rod (R), stern rods (B), the trawl (N, not with a tow on) and diving (C).</p>`,
+		<p style="margin:var(--tw-2) 0 0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">The sea gets rougher further out: three bands around the harbour marked by buoys, <b style="color:#e8d24a">Coastal Waters</b>, the <b style="color:#ff9a3a">Open Sea</b> and <b style="color:#ff4a3a">Deep Water</b>. On the minimap your job's vessel blinks yellow and her destination is green; deliver her inside the buoys, stopped (and lined up, at a berth). Knocks and lateness come off the pay. The old fishing gear is still aboard: the rod (R), stern rods (B), the trawl (N, not with a tow on) and diving (C).</p>`,
 	},
 	{
 		eyebrow: 'On the side',
@@ -121,7 +121,7 @@ const TIPS = {
 	fishOn: '<b>Hold the left mouse button</b> to reel. When the tension needle nears the <b>red</b>, let go until it settles, then reel again.',
 	caught: 'Into the cooler (<kbd>I</kbd>). Sell your catch to <b>Joe</b> at the fish stand by the pier: he is on the map.',
 	full: 'Your cooler is <b>full</b>. Sell to Joe, or buy a bigger hold from Marta at the chandlery.',
-	boat: 'Your tug. <kbd>E</kbd> to board, <kbd>E</kbd> again at the wheel to drive (<kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer). Then find a barge or a boat in trouble on the minimap and get a line on her (<kbd>G</kbd>).',
+	boat: 'Your tug. <kbd>E</kbd> to board, <kbd>E</kbd> again at the wheel to drive (<kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer). Then take a job at harbour services (<kbd>U</kbd> by the pier), follow the yellow marker to your tow and get a line on her (<kbd>G</kbd>).',
 	joe: '<b>Joe</b> buys your fish. <kbd>E</kbd> to see what he will pay.',
 	marta: '<b>Marta</b> sells upgrades and diesel. <kbd>E</kbd> to see her stock.',
 };

@@ -16,6 +16,8 @@ import { Vector3, Group } from '../src/engine/index.js';
 import { hullOutline, placeOutline, hullContact } from '../src/game/tug/HullContact.js';
 import { Hull2D, TowlineModel, lineSag, contact } from '../src/game/tug/TowPhysics.js';
 import { VESSEL_TYPES, VESSEL_IDS, TOWLINE } from '../src/game/tug/VesselTypes.js';
+import { DOCK_ZONES, HAUL_BERTHS, dolphinsOf, zoneCheck, alignError, jobPay, jobRep, makeOffers, makeJob, rng as jobRng, PILOT_REP, STILL_SPEED } from '../src/game/tug/Jobs.js';
+import { HARBOUR } from '../src/game/DangerZones.js';
 import { weatherAt, spellKind, WEATHER, WEATHER_KEYS, SPELL_S, spectrumChanged, SharedWeather } from '../src/game/Weather.js';
 import { Leaderboard, sanitize, oneRunPerPlayer, snapshotOf, LEADERBOARD_CONFIG, rowId } from '../src/game/HighScores.js';
 import { AUDIO_GROUPS, AUDIO_BUSES, AUDIO_DEFAULTS, AUDIO_KEY, loadAudioSettings, saveAudioSettings, applyAudio, readAudio } from '../src/audio/AudioSettings.js';
@@ -1374,6 +1376,95 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	const c = contact( placeOutline( tug, 5, 0, 0, [] ), placeOutline( hull, 0, 0, 0, [] ) );
 	ok( c && c.nx > 0.9 && c.depth > 0.4 && c.x > 3 && c.x < 4.5 && Math.abs( c.z ) < 5, 'a tug alongside a barge\'s side: pushed off sideways, touching along the side' );
 	ok( contact( placeOutline( tug, 8, 0, 0, [] ), placeOutline( hull, 0, 0, 0, [] ) ) === null, 'clear water between them: no contact' );
+
+}
+// ---- Water Tug (Phase 2): harbour jobs
+{
+
+	// every zone lies in water deep enough for what comes to it, all over
+	const T = new TerrainData();
+	const deepest = ( ids ) => Math.max( ...ids.map( ( id ) => VESSEL_TYPES[ id ].draft ) );
+	const needs = { pier: deepest( [ 'launch', 'sportfisher', 'trawler' ] ), deep: VESSEL_TYPES.freighter.draft, anchorage: VESSEL_TYPES.freighter.draft };
+	const shallow = [];
+	for ( const z of Object.values( DOCK_ZONES ) ) {
+
+		const need = ( needs[ z.id ] ?? deepest( [ 'flat', 'barge' ] ) ) + 1;
+		const c = Math.cos( z.yaw ), n = Math.sin( z.yaw );
+		for ( let i = - 1; i <= 1; i += 0.25 ) for ( let j = - 1; j <= 1; j += 0.25 ) {
+
+			const lx = i * z.hw, lz = j * z.hl;
+			if ( - T.heightAt( z.x + lx * c + lz * n, z.z - lx * n + lz * c ) < need ) shallow.push( z.id );
+
+		}
+
+	}
+
+	ok( shallow.length === 0, `every berth, station berth and the anchorage is deep enough for her tow all over${ shallow.length ? ' (shallow: ' + [ ...new Set( shallow ) ].join( ', ' ) + ')' : '' }` );
+	ok( HAUL_BERTHS.length === 5 && HAUL_BERTHS.every( ( id ) => DOCK_ZONES[ id ] ), 'barges run between the barge berth and the four inner stations' );
+	const D = DOCK_ZONES.deep, dol = dolphinsOf( D );
+	ok( dol.length === 3 && dol.every( ( d ) => {
+
+		const c = Math.cos( D.yaw ), n = Math.sin( D.yaw ), dx = d.x - D.x, dz = d.z - D.z;
+		const lx = dx * c - dz * n, lz = dx * n + dz * c;
+		return lx < - D.hw && lx > - D.hw - 4 && Math.abs( lz ) < D.hl;
+
+	} ) && dolphinsOf( DOCK_ZONES.pier ).length === 0, 'the deepwater berth has three dolphins along one side, just outside it' );
+
+	// delivery: all of her inside a berth, stopped, lined up (either way round)
+	const def = VESSEL_TYPES.barge, Z = DOCK_ZONES.barges;
+	const hull = ( o ) => ( { x: Z.x, z: Z.z, yaw: Z.yaw, vx: 0, vz: 0, r: 0, ...o } );
+	ok( zoneCheck( Z, hull(), def ).ok && zoneCheck( Z, hull( { yaw: Z.yaw + Math.PI } ), def ).ok, 'lying in the berth, stopped and lined up (bow in or bow out): delivered' );
+	ok( ! zoneCheck( Z, hull( { vx: STILL_SPEED * 1.5 } ), def ).ok && zoneCheck( Z, hull( { vx: STILL_SPEED * 1.5 } ), def ).inside, 'still moving: not yet' );
+	ok( ! zoneCheck( Z, hull( { yaw: Z.yaw + 1.2 } ), def ).aligned, 'across the berth: not lined up' );
+	ok( ! zoneCheck( Z, hull( { z: Z.z + Z.hl - 2 } ), def ).inside && zoneCheck( DOCK_ZONES.anchorage, { x: DOCK_ZONES.anchorage.x + 25, z: DOCK_ZONES.anchorage.z, yaw: 1, vx: 0, vz: 0, r: 0 }, VESSEL_TYPES.freighter ).ok, 'half of her out of a berth: not inside; at the anchorage her middle is enough, any heading' );
+	ok( Math.abs( alignError( 0.1, Math.PI ) - 0.1 ) < 1e-9 && Math.abs( alignError( - 3, 3 ) - ( 2 * Math.PI - 6 ) ) < 1e-9, 'heading error either way round' );
+
+	// the pay: knocks and lateness come off it; reputation never below one for a delivery
+	const job = { pay: 10000, rep: 4 };
+	ok( jobPay( job ) === 10000 && jobPay( job, { knocks: 0.1 } ) === 7500 && jobPay( job, { lateS: 120 } ) === 6000 && jobPay( job, { lateS: 1200 } ) === 4000, 'a 10% dent costs a quarter of the pay; 20% a minute late, never under 40%' );
+	ok( jobPay( job, { knocks: 0.1, lateS: 120 } ) === 4500 && jobPay( job, { knocks: 0.5 } ) === 0, 'they stack; a wreck delivered pays nothing' );
+	ok( jobRep( job ) === 4 && jobRep( job, { knocks: 0.3, lateS: 90 } ) === 1 && jobRep( { rep: 2 }, { knocks: 0.3 } ) === 1, 'reputation: less for a battered or late tow, never under 1 for a delivery' );
+
+	// the board: one of each kind, the same for the same seed
+	const a = makeOffers( jobRng( 7 ) ), b = makeOffers( jobRng( 7 ) );
+	ok( a.map( ( j ) => j.kind ).join() === 'haul,rescue,pilot' && JSON.stringify( a.map( ( j ) => [ j.type, j.zone, j.pay ] ) ) === JSON.stringify( b.map( ( j ) => [ j.type, j.zone, j.pay ] ) ), 'three offers, one of each kind, rebuilt the same from a seed' );
+	let good = true;
+	for ( let seed = 1; seed <= 300; seed ++ ) {
+
+		const r = jobRng( seed );
+		const hj = makeJob( 'haul', r ), rj = makeJob( 'rescue', r, { rep: 20 } ), pj = makeJob( 'pilot', r );
+		const rd = Math.hypot( rj.start.x - HARBOUR.x, rj.start.z - HARBOUR.z );
+		good = good && hj.from !== hj.zone && HAUL_BERTHS.includes( hj.from ) && HAUL_BERTHS.includes( hj.zone ) && hj.pay > 0 && hj.timeS > 180
+			&& rj.zone === 'pier' && rj.start.z > HARBOUR.z && rd > 250 && rd < 1260 && rj.pay > 0 && ( rj.trouble !== 'leaking' || rj.start.leakS > rj.timeS )
+			&& pj.minRep === PILOT_REP && [ pj.from, pj.zone ].sort().join() === 'anchorage,deep' && pj.type === 'freighter';
+
+	}
+
+	ok( good, 'over 300 boards: barges go between two different berths, rescues lie out to sea and come to the pier (a leaking boat lasts past the time allowed), piloting needs reputation' );
+	const pr = jobRng( 3 ), flat = [], cont = [];
+	for ( let i = 0; i < 200; i ++ ) {
+
+		const j = makeJob( 'haul', pr );
+		( j.type === 'barge' ? cont : flat ).push( j.pay / ( 2500 + j.dist * 12 ) );
+
+	}
+
+	ok( flat.length && cont.length && Math.min( ...cont ) > Math.max( ...flat ) * 1.4, 'loaded container barges pay more than empty deck barges' );
+
+	// the career in the save
+	const mem = new Map();
+	const store = { getItem: ( k ) => mem.get( k ) ?? null, setItem: ( k, v ) => mem.set( k, v ) };
+	const st = new GameState( store );
+	st.jobDone( 'haul', 9000, 4 );
+	st.jobDone( 'rescue', 5000, 5 );
+	st.jobFailed( 2 );
+	const back = new GameState( store );
+	back.load();
+	ok( st.money === 14000 && st.earned === 14000 && st.career.rep === 7 && st.career.jobs === 2 && st.career.failed === 1 && back.career.byKind.rescue === 1 && back.career.rep === 7 && back.money === 14000, 'jobs pay into the money and the lifetime total; reputation and jobs done are saved' );
+	st.jobFailed( 50 );
+	const old = new GameState( null );
+	old.fromJSON( { v: 1, money: 5 } );
+	ok( st.career.rep === 0 && old.career.rep === 0 && old.career.jobs === 0, 'reputation never goes below none; a save from before the jobs starts with none' );
 
 }
 console.log( `value check ${ value }` );

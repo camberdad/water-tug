@@ -125,7 +125,7 @@ Penalty contacts between hull outlines, tug against vessel and vessel against ve
 
 On touch screens: the Towline button and the winch buttons swap in when a line is on.
 
-### The Phase 1 sandbox
+### The Phase 1 sandbox (replaced by the jobs in Phase 2)
 
 Six vessels around the harbour approaches, each returning to its place after it sinks or drifts too far:
 
@@ -148,24 +148,91 @@ Six vessels around the harbour approaches, each returning to its place after it 
 
 ---
 
-## 3. Phase 2: jobs, dock zones, waypoints, penalties
+## 3. Phase 2: jobs, dock zones, waypoints, penalties (done)
 
-1. **The job board** (harbour services, `U`): each job has a pickup, a destination, a pay offer, a time window and
-   a damage allowance. Jobs spawn and clear their vessels through `Towing.spawn()` and `remove()`.
-   - **Barge hauling.** Take a moored barge from a quay to a sea station (or back). Pay scales with distance and
-     cargo. Containers are heavier and worth more.
-   - **Rescue and salvage.** A boat broken down (adrift, aground or leaking) somewhere in the danger tiers. Reach
-     it before it founders or grounds, then tow it to the harbour. A grounded hull has to be pulled off first.
-     Pay rises with the danger tier.
-   - **Harbour piloting.** Bring a freighter into a berth with a bow line and a stern line, two tugs' worth of work
-     done by one. This needs a second line and push-pull mode: pushing with the fendered bow is a contact the
-     physics already models.
-2. **Dock zones.** Drop-off rectangles at the quays and stations. The tow must come to rest inside, under a speed
-   limit, for a few seconds. Moorings then take her.
-3. **Minimap and waypoints.** The job's pickup and destination on the minimap, a bearing and distance on the HUD,
-   and a world-space marker.
-4. **Collision penalties.** Damage to the tow comes out of the pay. Knocks past the allowance fail the job, as
-   does a parted line that leaves the tow aground or sunk. Reputation moves with the result.
+The Phase 1 sandbox is gone: every vessel on the water now belongs to a job.
+
+### Modules
+
+| File | What it does |
+|---|---|
+| `src/game/tug/Jobs.js` | Pure, no engine: the dock zones, the zone test, pay and reputation, and the seeded offer generator |
+| `src/game/tug/JobBoard.js` | `game.jobs`: offers, the active job, spawning and retiring its vessel, the hold timer, the job card, the waypoint, the zone buoys and the deepwater berth's dolphins |
+| `src/game/GameHUD.js` | The **Jobs** tab, first at harbour services (the pier, the dock kiosk, any sea station) |
+| `src/game/GameState.js` | `career`: reputation, jobs done and failed, job pay, jobs by kind (saved with the rest) |
+
+### The jobs
+
+Three offers at a time (one of each kind), new ones every 5 minutes and after every job. One job at a time.
+
+| Kind | From | To | Pay |
+|---|---|---|---|
+| **Barge hauling** | a moored barge at the barge berth or a sea station | another of those | (2,500 + 12/m) × 1.6 for a container barge |
+| **Rescue and salvage** | a boat adrift, aground or leaking, 260 to 620 m out (band 1) or 760 to 1,250 m (band 2, from reputation 6) | the pier berth | (2,000 + 10/m) × 1.6 in band 2 × 1.4 aground or 1.3 leaking; the clock starts when you take it |
+| **Harbour piloting** | a freighter at the outer anchorage, or at the deepwater berth | the deepwater berth, or the anchorage | $18,000 in, $14,000 out; needs reputation 15 |
+
+- The clock starts when your line goes on (at once, for a rescue). Time allowed scales with distance.
+- A grounded boat is placed where the water is 45 to 85% of her draft: she has to be pulled off first.
+- A leaking boat founders on a timer. If she founders, or you give the job up, the job fails and costs reputation
+  (3 and 2).
+
+### Dock zones
+
+| Zone | Where | Size (m) | Lined up |
+|---|---|---|---|
+| Pier berth | beside the pier | 10 × 18 | within 0.4 rad, either way round |
+| Barge berth | the barge moorings | 14 × 32 | within 0.5 rad |
+| Deepwater berth | outside the harbour, marked by three dolphins | 15 × 48 | within 0.26 rad |
+| Outer anchorage | off the harbour mouth | 60 × 80 | any heading |
+| Four sea stations | 15 m off each station's side | 14 × 32 | within 0.45 rad |
+
+A delivery counts when all of her hull is inside (at the anchorage, her middle), she is under 0.35 m/s and barely turning, and she is lined up,
+for 4 s. Then your lines come off, she moors, and the job pays. Yellow spar buoys mark the destination's corners.
+The dolphins are solid (piles in the dock colliders).
+
+### Pay and penalties
+
+- **Knocks:** each 1% of her integrity lost to knocks (`Vessel.knocked`, not leaks) takes 2.5% off the pay. A 40%
+  dent pays nothing.
+- **Late:** 20% off per minute late, never below 40%.
+- **Reputation:** the job's reputation, minus 1 for knocks over 10%, another 1 over 25%, and 1 for more than a
+  minute late; never below 1 for a delivery.
+- Pay is rounded to $10. Pay as it stands shows on the job card and on the Jobs tab.
+
+### Waypoint and minimap
+
+- **Job card** (top left): the kind, the vessel, where to pick her up or deliver her, the distance, the pay with
+  any dents, and the clock. "Hold her still" with a progress bar while she's in the zone.
+- **Waypoint:** an on-screen marker over the tow (yellow) or her destination (green), clamped to the screen edge
+  with an arrow when it's off screen.
+- **Minimap:** the job's vessel blinks yellow; the destination is green.
+
+### Two lines: push-pull
+
+- The **towline** from the stern post (reach 16 m) and a short **bow line** from the foredeck bitt (reach 8 m,
+  2 to 15 m long).
+- Barges and ships have side bitts (port and starboard, bow and quarter) as well as bow and stern.
+- Both lines can be on the same vessel at once: nose up to her side on the bow line and run the towline to
+  another bitt. Ahead pushes her, astern pulls her.
+- `Q` / `Z` work the towline, or the bow line when it's the only one out. With both out, the bow line tends
+  itself (a constant-tension capstan): it takes in the slack as she pushes in, so going astern doesn't snatch it.
+  The tug is light and quick (3.4 t, 26 kN), so without that a short run astern through 2 m of slack parts a 6 t
+  line.
+- `G` makes fast whichever is in reach,
+  and casts off everything when nothing is.
+- The bow is fendered: contacts on its forward 1.6 m are free up to 2.2 m/s (1.2 m/s elsewhere) and do half the
+  damage, to both hulls.
+
+### Tests
+
+`test/game-logic.mjs` has a Phase 2 block:
+
+- every zone is in deep enough water; the dolphins stand clear of the deepwater berth
+- `zoneCheck`: inside, still and lined up, either way round
+- pay and reputation for knocks and lateness
+- offers over 300 seeds: always one of each kind, valid zones and pay
+- a container barge pays more than a flat one
+- the career saves and loads
 
 ## 4. Phase 3: career, shipyard, four tug tiers
 

@@ -142,6 +142,20 @@ export class Vessel {
 		this.radius = Math.hypot( def.beam / 2, def.length / 2 );
 		this.poly = [];
 		this.tow = { bow: new Vector3().fromArray( def.tow.bow ), stern: new Vector3().fromArray( def.tow.stern ) };
+		// barges and ships: bitts at the shoulders and quarters too (x is to port)
+		if ( def.category !== 'disabled' ) {
+
+			const y = this.tow.bow.y, x = def.beam / 2 - 0.35, z = def.length * 0.32;
+			this.tow.portBow = new Vector3( x, y, z );
+			this.tow.stbdBow = new Vector3( - x, y, z );
+			this.tow.portQtr = new Vector3( x, y, - z );
+			this.tow.stbdQtr = new Vector3( - x, y, - z );
+
+		}
+
+		this.job = null; // the job she belongs to (JobBoard): she never respawns
+		this.done = false; // her job is over (delivered or failed): no new lines on her
+		this.knocked = 0; // integrity lost to knocks (not to a leak): the jobs' collision penalty
 		// pose (eased)
 		this.heave = 0;
 		this.pitch = 0;
@@ -234,6 +248,7 @@ export class Vessel {
 	damage( k ) {
 
 		if ( this.state === 'sinking' || ! ( k > 0 ) ) return;
+		this.knocked += Math.min( k, this.integrity );
 		this.integrity = Math.max( 0, this.integrity - k );
 
 	}
@@ -345,6 +360,7 @@ export class Vessel {
 		b.moor = h.state === 'moored' ? { x: h.x, z: h.z, yaw: h.yaw } : null;
 		this.state = h.state;
 		this.integrity = 1;
+		this.knocked = 0;
 		this.leak = 0;
 		this.sink = 0;
 		this.goneT = 0;

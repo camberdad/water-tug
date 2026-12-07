@@ -30,6 +30,9 @@ const DOCK_RADIUS = 45;
 // the tug's own collision damage: none below this closing speed (m/s), then this much per m/s over it
 export const BUMP_FREE = 1.2;
 export const BUMP_DMG = 9;
+// the bow is fendered for pushing (Towing.onBowFender): a firmer touch before it dents, and half the damage
+export const FENDER_FREE = 2.2;
+export const FENDER_DMG = 0.5;
 
 export class TugOps {
 
@@ -47,7 +50,7 @@ export class TugOps {
 		this.hurtT = 99;
 		this.atDock = false;
 		this.hud = null;
-		this.dockVendor = { name: 'Harbour office', kind: 'dock', greeting: 'Fuel, repairs, refits and new hulls. Joe takes any catch off the boat.' };
+		this.dockVendor = { name: 'Harbour office', kind: 'dock', greeting: 'The job board, fuel, repairs, refits and new hulls.' };
 		const L = app.boat.lines;
 		// the boat in use: the lobster boat or a bought model. stern: the transom (the stern rod holders and
 		// the trawl gallows); hook: the towing post the towline is made fast to (Towing.js)
@@ -72,7 +75,7 @@ export class TugOps {
 		this.applyHullOutline( BOATS.lobster );
 		this.stationList = STATIONS;
 		this.safe = null;
-		this.stationVendors = new Map( STATIONS.map( ( s ) => [ s.id, { name: s.name, kind: 'dock', greeting: 'Tie up alongside: fuel, repairs, refits, and we buy any catch.' } ] ) );
+		this.stationVendors = new Map( STATIONS.map( ( s ) => [ s.id, { name: s.name, kind: 'dock', greeting: 'Tie up alongside: the job board, fuel, repairs and refits.' } ] ) );
 		this.service = null; // the vendor of the service point alongside, or null
 		this.applyGear();
 
@@ -434,7 +437,8 @@ export class TugOps {
 
 		}
 
-		if ( ! p.prompt || p.mode === 'boat' ) p.prompt = { key: 'U', text: ( this.atDock ? 'Harbour services' : this.service.name ) + ( p.mode === 'boat' ? '   ·   E  leave helm' : '' ) };
+		// (at the helm this one is soft: a towline prompt goes over it, Towing.prompt)
+		if ( ! p.prompt || p.mode === 'boat' ) p.prompt = { key: 'U', text: ( this.atDock ? 'Harbour services' : this.service.name ) + ( p.mode === 'boat' ? '   ·   E  leave helm' : '' ), soft: p.mode === 'boat' };
 		if ( inp.hit( 'KeyU' ) && hud ) hud.openStand( this.service );
 
 	}

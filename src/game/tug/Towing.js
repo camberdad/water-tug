@@ -2,46 +2,43 @@ import { Vector3 } from '../../engine/index.js';
 import { Vessel } from './Vessel.js';
 import { TowlineModel, contact } from './TowPhysics.js';
 import { Towline } from './Towline.js';
-import { TOWLINE } from './VesselTypes.js';
+import { TOWLINE, BOWLINE, BITT_NAMES } from './VesselTypes.js';
 import { placeOutline } from './HullContact.js';
-import { BUMP_FREE, BUMP_DMG } from './TugOps.js';
+import { BUMP_FREE, BUMP_DMG, FENDER_FREE, FENDER_DMG } from './TugOps.js';
 import { tonsForce } from './TugHUD.js';
 import { HARBOUR, WORLD_RADIUS } from '../DangerZones.js';
 
 // Water Tug: towing. game.towing is this object.
 //
-//   G          alongside a vessel's bow or stern (within TOWLINE.reach of the tow post, moving together): make
-//              the towline fast; with a line on: cast it off
-//   hold Q     heave in on the winch (slower under load; it stalls past its pull)
+// Two lines (Phase 2): the towline from the tow hook on the stern, and a short bow line from a bitt on the
+// foredeck. Either can be made fast to a vessel's bow or stern, or to a barge's or ship's shoulder and quarter
+// bitts; both may be on the same vessel at once (push-pull on her side, or lashed alongside).
+//
+//   G          with a vessel's bitt in reach of a free line (TOWLINE.reach of the stern hook, BOWLINE.reach of the
+//              bow bitt) and moving together: make that line fast. Nothing in reach and a line out: cast off.
+//   hold Q     heave in on the winch (the towline; the bow line's capstan when it is the only line out). It
+//              slows under load and stalls past its pull
 //   hold Z     pay out
 //
-// The line and every vessel are stepped inside the tug's own 120 Hz substeps (BoatController.preStep): each
-// substep the towline's tension pulls the tug (at its tow post, through the hull's middle: a tug pivots under
-// its tow) and the vessel (at its bitts), the hulls push apart where they touch, and the vessels move. So a
-// heavy tow takes the tug's whole pull to get going, carries on when the tug stops (and runs her down, if
-// the tug isn't careful), and a line snatched taut from slack takes the shock. Past its breaking load it parts.
+// The lines and every vessel are stepped inside the tug's own 120 Hz substeps (BoatController.preStep): each
+// substep a line's tension pulls the tug (at its hook or bitt, eased toward the middle of the hull: a tug pivots
+// under her tow) and the vessel (at her bitt), the hulls push apart where they touch (a tug pushes with her bow),
+// and the vessels move. So a heavy tow takes the tug's whole pull to get going, carries on when the tug stops
+// (and runs her down, if the tug isn't careful), and a line snatched taut from slack takes the shock. Past its
+// breaking load it parts.
 //
 // Knocks: the tug's hull (TugOps.damageTug) and the vessels' integrity take damage from hull-on-hull contact
-// past a gentle bump, from the dock and from running aground.
+// past a gentle bump (a firmer one on the tug's fendered bow, where she pushes), from the dock and from running aground. Vessel.knocked keeps the knocks alone (the jobs'
+// collision penalty).
 //
-// Phase 1: a sandbox of vessels around the harbour approaches (moored barges, a freighter at anchor, boats
-// broken down and adrift) that come back where they were after they sink or drift far off. Phase 2's jobs
-// spawn and clear their own through spawn() / remove().
-
-export const SANDBOX = [
-	{ type: 'flat', x: 105, z: 95, yaw: 0.2, state: 'moored' },
-	{ type: 'barge', x: 10, z: 150, yaw: - 0.35, state: 'moored' },
-	{ type: 'freighter', x: 70, z: 330, yaw: 1.25, state: 'moored' },
-	{ type: 'launch', x: - 140, z: 250, yaw: 2.2, state: 'adrift' },
-	{ type: 'sportfisher', x: 230, z: 220, yaw: - 1.0, state: 'adrift' },
-	{ type: 'trawler', x: - 30, z: 430, yaw: 0.6, state: 'adrift' },
-];
+// The vessels come from the jobs (JobBoard.js: spawn() / remove()).
 
 const LEVER = 0.45; // how much of the tow post's lever arm aft of the middle the pull keeps
 const RESPAWN_S = 45; // s after a vessel sinks
 const _A = new Vector3();
 const _B = new Vector3();
 const _P = new Vector3();
+const _fw = new Vector3();
 const _com = new Vector3();
 const _w = new Vector3();
 const _n = new Vector3();
@@ -59,11 +56,13 @@ export class Towing {
 		this.ops = game.ops;
 		this.state = game.state;
 		this.vessels = [];
-		this.line = null; // the TowlineModel while a tow is on (+ .vessel, .end)
-		this.reachable = null; // the vessel whose bow or stern is in reach of the tow post
-		this.reachEnd = null;
+		this.lines = []; // the TowlineModels made fast (+ .vessel, .end: her bitt, .at: 'stern' hook | 'bow' bitt)
+		this.reachable = null; // the vessel with a bitt in reach of a free line
+		this.reachEnd = null; // that bitt
+		this.reachAt = null; // and the line: 'stern' | 'bow'
 		this.reachRel = 0;
-		this.rope = new Towline( app.scene, app.camera );
+		this.ropes = { stern: new Towline( app.scene, app.camera ), bow: new Towline( app.scene, app.camera ) };
+		this._bow = new Vector3();
 		this.time = 0;
 		this._dt = 0;
 		this._slotN = 0;
@@ -74,12 +73,10 @@ export class Towing {
 		this._events = []; // hull knocks this frame (from the substeps)
 		this._dmgT = new Map(); // pair key -> time of its last knock (no damage twice a moment)
 		this._tugPoly = [];
-		this._snapVessel = null;
-		this._snapEnd = null;
+		this._snap = { stern: null, bow: null }; // a parted line's vessel and bitt, while its ends whip
 		this._groanArmed = true;
 		this._env = { groundAt: ( x, z ) => app.terrainData.heightAt( x, z ), collide: null, outline: null };
 		if ( app.boatCtl ) app.boatCtl.preStep = ( h ) => this.preStep( h );
-		for ( const s of SANDBOX ) this.spawn( s.type, s );
 
 	}
 
@@ -126,9 +123,10 @@ export class Towing {
 
 	remove( v ) {
 
-		if ( this.line && this.line.vessel === v ) this.castOff( null );
+		for ( const L of this.linesOn( v ) ) this.castOff( false, L );
 		const i = this.vessels.indexOf( v );
 		if ( i >= 0 ) this.vessels.splice( i, 1 );
+		if ( this.ops.hud && this.ops.hud.forget ) this.ops.hud.forget( v );
 		v.dispose();
 
 	}
@@ -174,13 +172,42 @@ export class Towing {
 	onFounder( v ) {
 
 		const cam = this.app.camera.position;
-		if ( this.line && this.line.vessel === v ) this.castOff( `${ v.name } is going down · the towline is cut` );
+		if ( this.linesOn( v ).length ) this.castOff( `${ v.name } is going down · the ${ this.lines.length > 1 ? 'lines are' : 'line is' } cut` );
 		else if ( Math.hypot( v.body.x - cam.x, v.body.z - cam.z ) < 600 ) this.game.toast( `${ v.name } is going down`, 3000 );
 		this.ops.sfx.play( v.pos, 'groan', 1.2 );
+		if ( this.game.jobs ) this.game.jobs.onFounder( v );
 
 	}
 
-	// ---------------------------------------------------------------- the line
+	// ---------------------------------------------------------------- the lines
+
+	// the towline (the stern line) if it's out, else the bow line: the one the HUD and the guards ask about
+	get line() {
+
+		return this.lines.find( ( L ) => L.at === 'stern' ) || this.lines[ 0 ] || null;
+
+	}
+
+	lineAt( at ) {
+
+		return this.lines.find( ( L ) => L.at === at ) || null;
+
+	}
+
+	linesOn( v ) {
+
+		return this.lines.filter( ( L ) => L.vessel === v );
+
+	}
+
+	// the line under the most strain (its share of its breaking load)
+	get mostStrained() {
+
+		let best = null;
+		for ( const L of this.lines ) if ( ! best || L.tension / L.mbl > best.tension / best.mbl ) best = L;
+		return best;
+
+	}
 
 	get mbl() {
 
@@ -201,21 +228,40 @@ export class Towing {
 
 	}
 
-	// the tow post on the tug's physics hull (world)
-	hookWorld( out ) {
+	// where a line leaves the tug (boat frame): the tow post on the stern, or the bow bitt on the foredeck
+	mount( at = 'stern' ) {
 
-		return this.app.boatCtl.toWorld( this.ops.mounts.hook, out );
+		const ops = this.ops, hook = ops.mounts.hook;
+		if ( at !== 'bow' ) return hook;
+		return this._bow.set( 0, hook.y - 0.15, ( ops.hullHalf ? ops.hullHalf.l : 4.15 ) - 0.75 );
 
 	}
 
-	// where the line works on the tug (world): the tow post's place along the keel eased toward the middle, at the
+	// that point on the tug's physics hull (world)
+	hookWorld( out, at = 'stern' ) {
+
+		return this.app.boatCtl.toWorld( this.mount( at ), out );
+
+	}
+
+	// where a line works on the tug (world): its hook or bitt's place along the keel eased toward the middle, at the
 	// height of the centre of mass (a tug pivots under her tow; a pull from high up would roll her over). The line
 	// is measured from here and pulls here, the same point, so it can only take energy out of the motion: a pull
 	// at one point measured at another pumps it in when the tug swings.
-	pullPoint( out ) {
+	pullPoint( out, at = 'stern' ) {
 
-		const bc = this.app.boatCtl, hook = this.ops.mounts.hook, com = bc.com;
-		return bc.toWorld( out.set( hook.x, com.y, com.z + ( hook.z - com.z ) * LEVER ), out );
+		const bc = this.app.boatCtl, m = this.mount( at ), com = bc.com;
+		return bc.toWorld( out.set( m.x, com.y, com.z + ( m.z - com.z ) * LEVER ), out );
+
+	}
+
+	// is a world point (x, z) on the tug's fendered bow (the forward part of her hull, where she pushes)?
+	onBowFender( x, z ) {
+
+		const bc = this.app.boatCtl, f = bc.forward( _fw );
+		const fl = Math.hypot( f.x, f.z ) || 1;
+		const along = ( ( x - bc.position.x ) * f.x + ( z - bc.position.z ) * f.z ) / fl;
+		return along > ( this.ops.hullHalf ? this.ops.hullHalf.l : 4.15 ) - 1.6;
 
 	}
 
@@ -231,33 +277,48 @@ export class Towing {
 
 	}
 
-	hitch( v, end ) {
+	// make a line fast: at ('stern' towline | 'bow' line) to vessel v's bitt `end`
+	hitch( v, end, at = 'stern' ) {
 
-		const A = this.pullPoint( _A );
+		const old = this.lineAt( at );
+		if ( old ) this.castOff( false, old );
+		const A = this.pullPoint( _A, at );
 		v.towPointWorld( end, _B );
 		const d = Math.hypot( _B.x - A.x, _B.z - A.z );
-		const line = new TowlineModel( { ...TOWLINE, mbl: this.mbl, maxLength: this.maxLength, length: d + 1.5 } );
+		const bow = at === 'bow';
+		const maxLength = bow ? BOWLINE.maxLength : this.maxLength;
+		const line = new TowlineModel( { ...TOWLINE, mbl: this.mbl, minLength: bow ? BOWLINE.minLength : TOWLINE.minLength, maxLength, length: Math.min( maxLength, d + ( bow ? 0.5 : 1.5 ) ) } );
 		line.vessel = v;
 		line.end = end;
-		this.line = line;
-		this.rope.sag = 0.5;
+		line.at = at;
+		this.lines.push( line );
+		this.ropes[ at ].sag = 0.5;
+		this._snap[ at ] = null;
 		const wasMoored = !! v.body.moor;
 		v.body.moor = null;
 		v.state = 'towed';
 		this._groanArmed = true;
 		this.ops.sfx.play( A, 'clank', 1 );
-		this.game.toast( `Made fast to ${ v.name }'s ${ end }${ wasMoored ? ' · her moorings are cast off' : '' } · hold Q to heave in, Z to pay out · G casts off`, 4200 );
+		const both = this.lines.length > 1;
+		this.game.toast( `${ bow ? 'Bow line' : 'Towline' } made fast to ${ v.name }'s ${ BITT_NAMES[ end ] || end }${ wasMoored ? ' · her moorings are cast off' : '' }${ both ? ' · two lines on: push ahead, pull astern' : ' · hold Q to heave in, Z to pay out · G casts off' }`, 4200 );
+		if ( this.game.jobs ) this.game.jobs.onHitch( v );
 
 	}
 
-	// let the line go (msg: a toast, or none)
-	castOff( msg = 'Towline cast off' ) {
+	// let a line go (which: one line, else all of them); msg: a toast; null: the usual one; false: none
+	castOff( msg = null, which = null ) {
 
-		const L = this.line;
-		if ( ! L ) return;
-		this.line = null;
-		const v = L.vessel;
-		if ( v.state === 'towed' ) v.state = 'adrift';
+		const gone = which ? [ which ] : this.lines.slice();
+		if ( ! gone.length ) return;
+		if ( msg === null ) msg = gone.length > 1 ? 'Lines cast off' : `${ gone[ 0 ].at === 'bow' ? 'Bow line' : 'Towline' } cast off`;
+		this.lines = this.lines.filter( ( L ) => ! gone.includes( L ) );
+		for ( const L of gone ) {
+
+			const v = L.vessel;
+			if ( v.state === 'towed' && ! this.linesOn( v ).length ) v.state = 'adrift';
+
+		}
+
 		if ( msg ) this.game.toast( msg, 2600 );
 
 	}
@@ -279,12 +340,12 @@ export class Towing {
 		const app = this.app, bc = app.boatCtl, ops = this.ops;
 		this._extN = 0;
 		this._step ++;
-		const L = this.line;
-		// ---- the towline
-		if ( L && ! L.snapped && L.vessel.active && L.vessel.state !== 'sinking' ) {
+		// ---- the lines
+		for ( const L of this.lines ) {
 
+			if ( L.snapped || ! L.vessel.active || L.vessel.state === 'sinking' ) continue;
 			const v = L.vessel, t = v.tow[ L.end ];
-			const A = this.pullPoint( _A );
+			const A = this.pullPoint( _A, L.at );
 			v.body.toWorld( t.x, t.z, _pB );
 			this.tugVel( A, _vA );
 			v.body.pointVel( _pB.x, _pB.z, _vB );
@@ -385,7 +446,7 @@ export class Towing {
 			if ( ! v.active ) {
 
 				v.goneT += dt;
-				if ( v.goneT > RESPAWN_S && v.home ) v.respawn();
+				if ( v.goneT > RESPAWN_S && v.home && ! v.job ) v.respawn();
 				continue;
 
 			}
@@ -393,7 +454,7 @@ export class Towing {
 			v.update( dt );
 			if ( v.state !== 'sinking' ) {
 
-				if ( this.line && this.line.vessel === v ) v.state = 'towed';
+				if ( this.linesOn( v ).length ) v.state = 'towed';
 				else if ( v.body.moor ) v.state = 'moored';
 				else v.state = v.body.ground > 0.15 ? 'aground' : 'adrift';
 
@@ -402,54 +463,57 @@ export class Towing {
 			this.nearDock( v, C );
 			const far = Math.hypot( v.body.x - v.home.x, v.body.z - v.home.z ) > 900;
 			const awayFromTug = Math.hypot( v.body.x - bc.position.x, v.body.z - bc.position.z ) > 400;
-			if ( ( far && awayFromTug && v.state !== 'towed' ) || ! v.body.isFinite() ) v.respawn();
+			if ( ( far && awayFromTug && v.state !== 'towed' && ! v.job ) || ! v.body.isFinite() ) v.respawn();
 
 		}
 
 		// ---- knocks from the substeps
 		this.knocks();
 
-		// ---- the line: parted, gone down with its tow, or the tug jumped (reset to her berth)
-		const L = this.line;
-		if ( L ) {
+		// ---- the lines: parted, gone down with their tow, or the tug jumped (reset to her berth)
+		for ( const L of this.lines.slice() ) {
 
-			const v = L.vessel;
+			const v = L.vessel, name = L.at === 'bow' ? 'bow line' : 'towline';
 			if ( L.snapped ) {
 
-				const A = this.postVisual( _A ), B = v.towPointVisual( L.end, _B );
-				this.rope.part( A, B, L.length );
-				this._snapVessel = v;
-				this._snapEnd = L.end;
+				const A = this.postVisual( _A, L.at ), B = v.towPointVisual( L.end, _B );
+				this.ropes[ L.at ].part( A, B, L.length );
+				this._snap[ L.at ] = { v, end: L.end };
 				ops.sfx.play( _w.lerpVectors( A, B, 0.5 ), 'snap', 1.3 );
-				this.castOff( `The towline parted! ${ tonsForce( L.snapT || L.mbl ).toFixed( 1 ) } t on a ${ tonsForce( L.mbl ).toFixed( 1 ) } t line` );
+				this.castOff( `The ${ name } parted! ${ tonsForce( L.snapT || L.mbl ).toFixed( 1 ) } t on a ${ tonsForce( L.mbl ).toFixed( 1 ) } t line`, L );
 
-			} else if ( ! v.active ) this.castOff( null );
+			} else if ( ! v.active ) this.castOff( false, L );
 			else {
 
-				const A = this.pullPoint( _A ), B = v.towPointWorld( L.end, _B );
-				if ( Math.hypot( A.x - B.x, A.z - B.z ) > L.maxLength * 1.5 + 20 ) this.castOff( 'The towline was let go' );
+				const A = this.pullPoint( _A, L.at ), B = v.towPointWorld( L.end, _B );
+				if ( Math.hypot( A.x - B.x, A.z - B.z ) > L.maxLength * 1.5 + 20 ) this.castOff( `The ${ name } was let go`, L );
 
 			}
 
 		}
 
-		// ---- the winch, and the line's sounds
+		// ---- the winch (the towline; the bow line's capstan when it is the only line out), and the lines' sounds
 		const line = this.line;
+		for ( const L of this.lines ) L.winch = 0;
 		if ( line ) {
 
 			line.winch = aboard ? ( inp.down( 'KeyQ' ) ? 1 : inp.down( 'KeyZ' ) ? - 1 : 0 ) : 0;
+			// two lines out: the bow line tends itself (a constant-tension capstan), taking in the slack as the tug
+			// pushes in, so going astern doesn't snatch it
+			const bow = this.lineAt( 'bow' );
+			if ( bow && bow !== line && bow.dist < bow.length - 0.3 && bow.length > bow.minLength ) bow.winch = 1;
 			if ( line.moved > 0.3 ) {
 
 				line.moved = 0;
-				ops.sfx.play( this.hookWorld( _A ), 'tick', 0.7 );
+				ops.sfx.play( this.hookWorld( _A, line.at ), 'tick', 0.7 );
 
 			}
 
-			const r = line.tension / line.mbl;
+			const L = this.mostStrained, r = L.tension / L.mbl;
 			if ( r > 0.6 && this._groanArmed ) {
 
 				this._groanArmed = false;
-				ops.sfx.play( this.hookWorld( _A ), 'groan', 0.6 + r * 0.6 );
+				ops.sfx.play( this.hookWorld( _A, L.at ), 'groan', 0.6 + r * 0.6 );
 
 			} else if ( r < 0.4 ) this._groanArmed = true;
 
@@ -459,19 +523,18 @@ export class Towing {
 		this.updateReach( aboard );
 		if ( aboard && inp.hit( 'KeyG' ) ) {
 
-			if ( this.line ) this.castOff();
-			else if ( this.reachable ) {
+			if ( this.reachable ) {
 
 				const trawl = this.game.trawl;
 				if ( trawl && trawl.state !== 'stowed' ) this.game.toast( 'Haul in the trawl net (N) before you take a tow', 2600 );
 				else if ( this.reachRel > TOWLINE.relSpeed ) this.game.toast( `Too fast to get a line across · match her speed`, 2200 );
-				else this.hitch( this.reachable, this.reachEnd );
+				else this.hitch( this.reachable, this.reachEnd, this.reachAt );
 
-			}
+			} else if ( this.lines.length ) this.castOff();
 
 		}
 
-		if ( p.mode !== 'boat' && p.mode !== 'deck' && this.line ) this.line.winch = 0;
+		if ( p.mode !== 'boat' && p.mode !== 'deck' ) for ( const L of this.lines ) L.winch = 0;
 
 	}
 
@@ -527,17 +590,18 @@ export class Towing {
 			if ( sp < 0.25 ) continue;
 			ops.sfx.play( at, sp > 2.2 ? 'crunch' : 'bump', Math.min( 1.3, 0.3 + sp / 3 ) );
 			const lastT = this._dmgT.get( e.key ) || - 9;
-			if ( sp <= BUMP_FREE || s - lastT < 0.5 ) continue;
+			const fender = ! e.a && this.onBowFender( e.x, e.z ), free = fender ? FENDER_FREE : BUMP_FREE;
+			if ( sp <= free || s - lastT < 0.5 ) continue;
 			this._dmgT.set( e.key, s );
-			const over = sp - BUMP_FREE;
+			const over = sp - free, soft = fender ? FENDER_DMG : 1;
 			_n.set( e.nx, 0, e.nz );
 			ops.fx.hit( at, _n, Math.min( 1, over / 3 ) );
 			if ( ! e.a ) {
 
 				// the tug against a vessel: the bigger she is, the harder the knock
 				const k = Math.min( 1.8, Math.max( 0.7, Math.sqrt( e.b.def.mass / 40000 ) ) );
-				ops.damageTug( over * BUMP_DMG * k, at, _n );
-				e.b.damage( over * e.b.def.dmgK );
+				ops.damageTug( over * BUMP_DMG * k * soft, at, _n );
+				e.b.damage( over * e.b.def.dmgK * soft );
 
 			} else {
 
@@ -560,34 +624,46 @@ export class Towing {
 			ops.sfx.play( v.pos, 'grind', Math.min( 1.2, gh / 2 ) );
 			ops.fx.dust( v.group.localToWorld( _w.set( 0, 0.2, v.def.length * 0.45 ) ), Math.min( 1, gh / 3 ) );
 			if ( gh > 1 ) v.damage( ( gh - 1 ) * v.def.dmgK * 1.5 );
-			if ( this.line && this.line.vessel === v && gh > 1 ) this.game.toast( `${ v.name } has touched bottom!`, 2000 );
+			if ( gh > 1 && this.linesOn( v ).length ) this.game.toast( `${ v.name } has touched bottom!`, 2000 );
 
 		}
 
 	}
 
+	// the nearest bitt in reach of a free line (a second line only to the vessel the first is on)
 	updateReach( aboard ) {
 
 		this.reachable = null;
 		this.reachEnd = null;
-		if ( this.line || ! aboard ) return;
-		const A = this.hookWorld( _A );
-		this.tugVel( A, _vA );
-		let best = TOWLINE.reach;
-		for ( const v of this.vessels ) {
+		this.reachAt = null;
+		if ( ! aboard || this.lines.length >= 2 ) return;
+		const on = this.lines.length ? this.lines[ 0 ].vessel : null;
+		let best = Infinity;
+		for ( const at of [ 'stern', 'bow' ] ) {
 
-			if ( ! v.active || v.state === 'sinking' ) continue;
-			if ( Math.hypot( v.body.x - A.x, v.body.z - A.z ) > v.radius + TOWLINE.reach ) continue;
-			for ( const end of [ 'bow', 'stern' ] ) {
+			if ( this.lineAt( at ) ) continue;
+			const reach = at === 'bow' ? BOWLINE.reach : TOWLINE.reach;
+			const A = this.hookWorld( _A, at );
+			this.tugVel( A, _vA );
+			for ( const v of this.vessels ) {
 
-				v.towPointWorld( end, _B );
-				const d = Math.hypot( _B.x - A.x, _B.z - A.z );
-				if ( d >= best ) continue;
-				best = d;
-				this.reachable = v;
-				this.reachEnd = end;
-				v.body.pointVel( _B.x, _B.z, _vB );
-				this.reachRel = Math.hypot( _vA.x - _vB.x, _vA.z - _vB.z );
+				if ( ! v.active || v.done || v.state === 'sinking' || ( on && v !== on ) ) continue;
+				if ( Math.hypot( v.body.x - A.x, v.body.z - A.z ) > v.radius + reach ) continue;
+				for ( const end of Object.keys( v.tow ) ) {
+
+					if ( this.lines.some( ( L ) => L.vessel === v && L.end === end ) ) continue;
+					v.towPointWorld( end, _B );
+					const d = Math.hypot( _B.x - A.x, _B.z - A.z );
+					const score = d / reach; // the closest for its line's reach
+					if ( d >= reach || score >= best ) continue;
+					best = score;
+					this.reachable = v;
+					this.reachEnd = end;
+					this.reachAt = at;
+					v.body.pointVel( _B.x, _B.z, _vB );
+					this.reachRel = Math.hypot( _vA.x - _vB.x, _vA.z - _vB.z );
+
+				}
 
 			}
 
@@ -600,45 +676,60 @@ export class Towing {
 
 		const p = this.app.player, ops = this.ops;
 		if ( ! ops.aboard || ops.dead ) return;
-		if ( p.prompt && ! ( p.prompt.key === 'E' && /^Leave helm/.test( p.prompt.text || '' ) ) ) return;
-		if ( this.line ) p.prompt = { key: 'G', text: 'Cast off   ·   hold Q heave in   ·   hold Z pay out' };
-		else if ( this.reachable ) {
+		// over the helm's own "Leave helm" line and the harbour services one at the helm (soft), not over others
+		if ( p.prompt && ! p.prompt.soft && ! ( p.prompt.key === 'E' && /^Leave helm/.test( p.prompt.text || '' ) ) ) return;
+		if ( this.reachable ) {
 
-			const v = this.reachable;
+			const v = this.reachable, line = this.reachAt === 'bow' ? 'bow line' : 'towline';
 			p.prompt = this.reachRel > TOWLINE.relSpeed
 				? { key: 'G', text: `${ v.name } · too fast to pass a line` }
-				: { key: 'G', text: `Make fast to ${ v.name }'s ${ this.reachEnd }` };
+				: { key: 'G', text: `Make your ${ line } fast to ${ v.name }'s ${ BITT_NAMES[ this.reachEnd ] || this.reachEnd }` };
+
+		} else if ( this.lines.length ) {
+
+			p.prompt = this.lines.length > 1
+				? { key: 'G', text: 'Cast off both lines   ·   push ahead, pull astern   ·   Q / Z the towline' }
+				: { key: 'G', text: `Cast off   ·   hold Q heave in   ·   hold Z pay out${ this.line.at === 'bow' ? '   (the bow line)' : '' }` };
 
 		}
 
 	}
 
-	// the top of the tow post on the tug as drawn (world)
-	postVisual( out ) {
+	// where a line leaves the tug as drawn (world): the top of the tow post, or the bow bitt
+	postVisual( out, at = 'stern' ) {
 
 		const boat = this.app.boat.group;
 		boat.updateWorldMatrix( true, false );
-		return boat.localToWorld( out.copy( this.ops.mounts.hook ).add( _n.set( 0, - 0.06, 0 ) ) );
+		return boat.localToWorld( out.copy( this.mount( at ) ).add( _n.set( 0, - 0.06, 0 ) ) );
 
 	}
 
-	// late in the frame (Game.lateUpdate), from the boats' final poses: the rope
+	// late in the frame (Game.lateUpdate), from the boats' final poses: the ropes
 	lateUpdate() {
 
-		const L = this.line, bc = this.app.boatCtl;
-		if ( L ) {
+		const bc = this.app.boatCtl;
+		for ( const at of [ 'stern', 'bow' ] ) {
 
-			const v = L.vessel;
-			const A = this.postVisual( _A ), B = v.towPointVisual( L.end, _B );
-			this.rope.draw( A, B, L, bc.position.y, v.heave, this._dt );
+			const L = this.lineAt( at ), rope = this.ropes[ at ], snap = this._snap[ at ];
+			if ( L ) {
 
-		} else if ( this.rope.snap && this._snapVessel ) {
+				const v = L.vessel;
+				const A = this.postVisual( _A, at ), B = v.towPointVisual( L.end, _B );
+				rope.draw( A, B, L, bc.position.y, v.heave, this._dt );
 
-			const v = this._snapVessel;
-			const A = this.postVisual( _A ), B = v.towPointVisual( this._snapEnd, _B );
-			this.rope.drawParted( A, B, bc.position.y, v.heave, this._dt );
+			} else if ( rope.snap && snap ) {
 
-		} else this.rope.hide();
+				const A = this.postVisual( _A, at ), B = snap.v.towPointVisual( snap.end, _B );
+				rope.drawParted( A, B, bc.position.y, snap.v.heave, this._dt );
+
+			} else {
+
+				this._snap[ at ] = null;
+				rope.hide();
+
+			}
+
+		}
 
 	}
 

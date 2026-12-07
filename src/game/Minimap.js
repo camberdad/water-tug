@@ -197,6 +197,15 @@ export class Minimap {
 
 	}
 
+	// take a dynamic marker off the map (a vessel cleared away)
+	removeMarker( m ) {
+
+		const i = this.markers.indexOf( m );
+		if ( i >= 0 ) this.markers.splice( i, 1 );
+		if ( m && m.el ) m.el.remove();
+
+	}
+
 	highlight( ids = [] ) {
 
 		this._hot = new Set( ids );

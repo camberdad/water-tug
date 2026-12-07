@@ -29,6 +29,9 @@ export class GameState {
 		this.boats = [ 'lobster' ]; // boats owned
 		// treasure diving (1.19): { opened: { chest id: unix s }, found: [ wreck ids ], maps: [ { id, tier, x, y, z } ] }
 		this.diving = { opened: {}, found: [], maps: [] };
+		// Water Tug (Phase 2): the towing career: reputation (from jobs well done; it opens the bigger jobs), jobs
+		// done by kind and what they paid. Phase 3 builds the tug tiers on it
+		this.career = newCareer();
 		this._nextId = 1;
 		this.listeners = new Set();
 
@@ -316,7 +319,7 @@ export class GameState {
 	toJSON() {
 
 		this.stashBoatGear();
-		return { v: 1, money: this.money, earned: this.earned, furthest: this.furthest, boatGear: this.boatGear, inventory: this.inventory, log: this.log, upgrades: this.upgrades, fuel: this.fuel, nextId: this._nextId, hull: this.hull, boat: this.boat, boats: this.boats, diving: this.diving };
+		return { v: 1, money: this.money, earned: this.earned, furthest: this.furthest, boatGear: this.boatGear, inventory: this.inventory, log: this.log, upgrades: this.upgrades, fuel: this.fuel, nextId: this._nextId, hull: this.hull, boat: this.boat, boats: this.boats, diving: this.diving, career: this.career };
 
 	}
 
@@ -341,6 +344,7 @@ export class GameState {
 			found: Array.isArray( dv.found ) ? dv.found.filter( ( x ) => typeof x === 'string' ) : [],
 			maps: Array.isArray( dv.maps ) ? dv.maps.filter( ( m ) => m && [ m.x, m.y, m.z, m.tier ].every( Number.isFinite ) ).slice( 0, 6 ) : [],
 		};
+		this.career = readCareer( d.career );
 		this.boats = Array.isArray( d.boats ) ? [ 'lobster', ...d.boats.filter( ( b ) => BOATS[ b ] && b !== 'lobster' ) ] : [ 'lobster' ];
 		this.boat = this.boats.includes( d.boat ) ? d.boat : 'lobster';
 		// each boat's own gear; a save from before 1.11 had one set for every boat: each boat you own keeps it
@@ -366,6 +370,31 @@ export class GameState {
 		}
 		this._nextId = Math.max( d.nextId | 0, ...this.inventory.map( ( f ) => f.id + 1 ), 1 );
 		return true;
+
+	}
+
+	// a job delivered: the pay (into the lifetime total too) and the reputation
+	jobDone( kind, pay, rep ) {
+
+		const c = this.career;
+		this.money += pay;
+		this.earned += pay;
+		c.rep += rep;
+		c.jobs += 1;
+		c.jobPay += pay;
+		c.byKind[ kind ] = ( c.byKind[ kind ] || 0 ) + 1;
+		this.save();
+		this.emit();
+
+	}
+
+	// a job failed or given up: reputation lost (never below none)
+	jobFailed( rep ) {
+
+		this.career.rep = Math.max( 0, this.career.rep - rep );
+		this.career.failed += 1;
+		this.save();
+		this.emit();
 
 	}
 
@@ -410,10 +439,27 @@ export class GameState {
 		this.boat = 'lobster';
 		this.boats = [ 'lobster' ];
 		this.diving = { opened: {}, found: [], maps: [] };
+		this.career = newCareer();
 		this.save();
 		this.emit();
 
 	}
+
+}
+
+function newCareer() {
+
+	return { rep: 0, jobs: 0, failed: 0, jobPay: 0, byKind: { haul: 0, rescue: 0, pilot: 0 } };
+
+}
+
+function readCareer( c ) {
+
+	const n = newCareer();
+	if ( ! c || typeof c !== 'object' ) return n;
+	for ( const k of [ 'rep', 'jobs', 'failed', 'jobPay' ] ) n[ k ] = Number.isFinite( c[ k ] ) ? Math.max( 0, c[ k ] ) : 0;
+	if ( c.byKind && typeof c.byKind === 'object' ) for ( const k of Object.keys( n.byKind ) ) n.byKind[ k ] = Math.max( 0, c.byKind[ k ] | 0 );
+	return n;
 
 }
 

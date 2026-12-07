@@ -15,6 +15,7 @@ import { Minimap } from './Minimap.js';
 import { Guide } from './Guide.js';
 import { TugOps } from './tug/TugOps.js';
 import { Towing } from './tug/Towing.js';
+import { JobBoard } from './tug/JobBoard.js';
 import { Multiplayer } from './Multiplayer.js';
 import { SharedWeather } from './Weather.js';
 import { Trawl } from './Trawl.js';
@@ -71,6 +72,8 @@ export class Game {
 		// vessels, hitching and casting off)
 		this.ops = new TugOps( this );
 		this.towing = new Towing( this );
+		// Phase 2: the job board (harbour services' Jobs tab), the job in hand, its zones and waypoints
+		this.jobs = new JobBoard( this );
 		// open-world multiplayer (joined from the start screen)
 		this.multiplayer = new Multiplayer( this );
 		// ...and its shared weather: every player online has the same sea and sky (1.13.4)
@@ -341,6 +344,7 @@ export class Game {
 		this.updateBoat( dt );
 		this.ops.update( dt );
 		this.towing.update( dt );
+		this.jobs.update( dt );
 		this.multiplayer.update( dt );
 		this.weather.update( dt );
 		this.highScores.update( dt );

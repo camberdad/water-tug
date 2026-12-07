@@ -3,7 +3,7 @@
 **Work the harbour.** A browser game about tugboats, forked from Water Wars and built on
 [Tidewater](https://github.com/dgreenheck/tidewater) (MIT, © DRG Software Solutions LLC). It keeps Tidewater's
 island, ocean, sky and boats, and Water Wars' harbour, boats, upgrades and multiplayer. The guns are gone: you tow
-barges, rescue boats that have broken down, and (soon) pilot ships into their berths on a towline with real physics.
+barges, rescue boats that have broken down and pilot ships into their berths, on towlines with real physics.
 
 The plan, the map of what was kept and changed, and the roadmap are in [docs/WATER_TUG_PLAN.md](docs/WATER_TUG_PLAN.md).
 
@@ -24,15 +24,29 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   the open sea with other Water Tug players (peer-to-peer through public Nostr relays and WebRTC: no game
   server, and its own room, apart from Water Wars).
 - **Take the helm.** Board your boat at the pier and press `E` at the wheel. `W A S D` for throttle and rudder.
-- **Towing.** Six vessels wait around the harbour approaches:
-  - moored: a flat-top barge, a container barge and a freighter at anchor
-  - adrift, broken down: a launch, a sportfisher and a trawler
-
-  Bring your stern within 16 m of a vessel's bow or stern bitts, slow to her speed, and press **`G`** to make
-  the towline fast. Moorings are cast off. Then:
+- **Take a job.** Press `U` at harbour services (alongside the pier, at the dock kiosk or at any sea station):
+  the **Jobs** tab has three offers, one of each kind, with new ones every 5 minutes and after each job.
+  - **Barge hauling:** a moored barge from the barge berth or a sea station to another. Container barges pay more.
+  - **Rescue and salvage:** a boat adrift, aground (pull her off first) or leaking (she founders on a timer), out
+    on the water. Bring her to the pier berth. The clock starts when you take it.
+  - **Harbour piloting** (from reputation 15): bring a freighter from the outer anchorage into the deepwater
+    berth between the dolphins, or take one out.
+- **Find her.** The job card (top left) says where she is and how far. An on-screen marker points to her
+  (yellow) and then to where she's going (green); on the minimap she blinks yellow and the destination is green.
+- **Towing.** Bring your stern within 16 m of one of her bitts (bow or stern; barges and ships have side bitts
+  too), slow to her speed, and press **`G`** to make the towline fast. Moorings are cast off. Then:
   - **Hold `Q`** to heave in on the winch. It slows under load and stalls past half the line's breaking load.
   - **Hold `Z`** to pay out (6 to 60 m of line).
-  - **`G`** again casts off.
+  - **`G`** with nothing in reach casts off.
+- **The bow line: push-pull.** Nose your bow within 8 m of a bitt and press `G` for a short bow line (2 to 15 m).
+  You can have both lines on one vessel: on her side by the bow line, the towline to another bitt. Ahead pushes
+  her (your bow is fendered), astern pulls her. With both out, `Q` / `Z` work the towline and the bow line takes
+  in its own slack.
+- **Deliver her.** Bring her inside the destination's yellow buoys, all of her, stopped and (at a berth) lined up
+  with it, and hold her there for 4 seconds. She moors and you're paid.
+  - Every knock she takes comes off the pay (1% of her integrity costs 2.5%), and so does lateness (20% a minute,
+    never below 40%).
+  - Reputation rises with each job (less if she's battered or late) and falls if you give one up or she founders.
 - **The line is a real hawser.** It stretches and hangs slack, and the HUD shows its strain against its breaking
   load.
   - **Take up the strain gently.** A slack line snatched taut at speed takes a shock, and past its breaking load it
@@ -40,24 +54,24 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   - A heavy barge takes your whole pull to get going and carries her way when you stop. She will run you down if
     you stop dead in front of her.
   - A short line is stiff; a long one is springy and forgiving.
-- **Knocks.** Hull-on-hull contact past a gentle bump dents your tug and the vessel, and so do the dock and the
-  seabed. A holed vessel leaks, founders and sinks (she comes back where she was a while later). Your tug's
-  pumps patch her up after a while without a knock. Repairs are a harbour service (`U`).
+- **Knocks.** Hull-on-hull contact past a gentle bump (a firmer one on your fendered bow) dents your tug and the
+  vessel, and so do the dock and the seabed. A holed vessel leaks, founders and sinks. Your tug's pumps patch
+  her up after a while without a knock. Repairs are a harbour service (`U`). If your tug's hull runs out, the yard
+  tows her in, for a fifth of your money.
 - **Diesel** costs money: mind the gauge. Fill up at harbour services.
 - **On the side:** fishing from the beach, the pier or the boat (`R`), stern rods, the trawl net (not while
   towing) and treasure diving on the sunken wrecks are still here from Water Wars.
-- **Coming next:** paid jobs (barge hauling, rescue and salvage, harbour piloting), drop-off zones, waypoints, a
-  career with four tug tiers and a shipyard. See the plan.
+- **Coming next:** a career with four tug tiers, upgrades and a shipyard. See the plan.
 
 | Key | Action |
 |---|---|
 | W A S D | Move / throttle and rudder at the helm |
 | Mouse | Look (click to capture the mouse) |
 | E | Board, take or leave the helm, talk to Joe and Marta |
-| G | Make the towline fast to a vessel in reach · cast it off |
-| hold Q | Heave in on the winch |
+| G | Make the towline (stern) or bow line (bow) fast to a bitt in reach · with nothing in reach, cast off |
+| hold Q | Heave in on the winch (the towline, or the bow line when it's the only one) |
 | hold Z | Pay out |
-| U | Harbour services (alongside the pier, at the dock kiosk or at a sea station) |
+| U | Harbour services and the job board (alongside the pier, at the dock kiosk or at a sea station) |
 | V | Boat camera, 1st / 3rd person |
 | R | Fishing rod |
 | B | Grab a bent stern rod (rod holder upgrade) |
@@ -95,7 +109,9 @@ to the home screen, with a button that saves your progress and installs it. The 
 | File | What it does |
 |---|---|
 | `src/game/tug/TowPhysics.js` | Towing physics, pure: `TowlineModel` (an elastic, damped hawser that goes slack, stalls the winch and parts past its breaking load) and `Hull2D` (a towed hull: resistance, lateral strips, the Munk moment, added mass, wind, moorings, grounding) |
-| `src/game/tug/Towing.js` | The towing game: the vessels in the sandbox, the towline coupled into the tug's 120 Hz substeps, hull contacts and knock damage, hitching (`G`), the winch (`Q` / `Z`), the snap |
+| `src/game/tug/Towing.js` | The towing game: the jobs' vessels, the towline and bow line coupled into the tug's 120 Hz substeps, hull contacts and knock damage (the fendered bow), hitching (`G`), the winch (`Q` / `Z`), the snap |
+| `src/game/tug/Jobs.js` | The jobs, pure: dock zones, the delivery test, pay and reputation, the seeded offers |
+| `src/game/tug/JobBoard.js` | The job board (`game.jobs`): offers, the active job and its vessel, the hold timer, the job card, the waypoint, zone buoys and the deepwater berth's dolphins |
 | `src/game/tug/Vessel.js`, `VesselTypes.js` | The vessels: barges (procedural), the freighter and the disabled boats (repainted boat models), their wave pose, integrity, leaking and sinking |
 | `src/game/tug/Towline.js` | The rope as drawn: hanging, taut, and whipping back when it parts |
 | `src/game/tug/TugOps.js` | The tug and the harbour (`game.ops`): the boat in use, the tow post, hull integrity, harbour services, the danger tiers |
@@ -110,7 +126,7 @@ to the home screen, with a button that saves your progress and installs it. The 
 | `src/game/FishTable.js`, `Bites.js` | The species, rarity tiers, values and bite odds |
 | `src/game/HighScores.js`, `firebase/database.rules.json` | The high-score board (offline until `LEADERBOARD_CONFIG.DATABASE_URL` is set) and its database rules |
 | `src/game/Multiplayer.js` | Open-world multiplayer: joining, sending your boat, drawing other players |
-| `src/game/Gear.js`, `GameState.js`, `GameHUD.js` | Upgrade tracks by category, the save, the tabbed shop |
+| `src/game/Gear.js`, `GameState.js`, `GameHUD.js` | Upgrade tracks by category, the save (with the career: reputation and jobs), the tabbed shop (with the Jobs tab) |
 | `tools/boats/convert.mjs` | Converts the boat models (OBJ/FBX) into `public/models/boats/` |
 
 The rest (rendering engine, ocean, sky, world, audio, fishing) is Tidewater's. See below and `CREDITS.md`.

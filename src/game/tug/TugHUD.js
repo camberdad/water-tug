@@ -49,6 +49,7 @@ const CSS = /* css */`
 .ww-tag.is-ship { color: #9fd0ff; }
 .ww-tag.is-disabled { color: #ff9a8a; }
 .ww-tag.is-towed { color: #6fd6c6; }
+.ww-tag.is-job .ww-name::before { content: '★ '; color: #ffcf3a; }
 .ww-tag .ww-key { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 4px; background: var(--tw-sun); color: #1a1206; font: 700 10px var(--tw-mono); }
 
 .ww-vig { position: absolute; inset: 0; pointer-events: none; opacity: 0;
@@ -159,12 +160,26 @@ export class TugHUD {
 
 	}
 
+	// a vessel cleared away: her label and her minimap marker go with her
+	forget( v ) {
+
+		const t = this.vesselTags.get( v );
+		if ( t ) t.el.remove();
+		this.vesselTags.delete( v );
+		const m = this.vesselMarks.get( v );
+		if ( m && this.ops.game.minimap && this.ops.game.minimap.removeMarker ) this.ops.game.minimap.removeMarker( m );
+		this.vesselMarks.delete( v );
+
+	}
+
 	update( dt ) {
 
 		const o = this.ops, s = o.state, st = s.stats, app = o.app, towing = o.game.towing;
 		const aboard = o.aboard;
-		const line = towing && towing.line;
-		this.status.style.opacity = aboard || line ? '1' : '0';
+		// the strain of the line under the most load; the length of the one the winch works (Q / Z)
+		const line = towing && ( towing.mostStrained || towing.line ), winchLine = towing && towing.line;
+		const job = o.game.jobs && o.game.jobs.active;
+		this.status.style.opacity = aboard || line || job ? '1' : '0';
 		const zoneText = o.safe ? `⚓ ${ o.safe.name }` : o.zone ? `${ o.zone.name } · band ${ o.zone.tier }` : '';
 		if ( this._zoneText !== zoneText ) {
 
@@ -195,7 +210,8 @@ export class TugHUD {
 			this.strainBar.classList.toggle( 'is-over', r >= 0.9 );
 			this.strainN.textContent = line.tension < 1 ? 'slack' : `${ tons( line.tension ) } · ${ Math.round( r * 100 ) }%`;
 			this.strainN.classList.toggle( 'is-over', r >= 0.9 );
-			this.lenEl.textContent = `${ U.ft( line.length ) } of ${ U.ft( line.maxLength ) }${ line.winch ? ( line.winch > 0 ? ' · heaving' : ' · paying out' ) : '' }`;
+			const two = towing.lines.length > 1;
+			this.lenEl.textContent = `${ U.ft( winchLine.length ) } of ${ U.ft( winchLine.maxLength ) }${ winchLine.winch ? ( winchLine.winch > 0 ? ' · heaving' : ' · paying out' ) : two ? ' · 2 lines' : winchLine.at === 'bow' ? ' · bow line' : '' }`;
 			this.sogEl.textContent = U.kn( line.vessel.speed );
 			const v = line.vessel, ik = v.integrity;
 			this.towName.textContent = v.def.short || 'Tow';
@@ -256,7 +272,7 @@ export class TugHUD {
 			}
 
 			if ( ! on ) continue;
-			const cls = 'ww-tag is-on is-' + ( towed ? 'towed' : v.category );
+			const cls = 'ww-tag is-on is-' + ( towed ? 'towed' : v.category ) + ( v.job ? ' is-job' : '' );
 			if ( t.cls !== cls ) {
 
 				t.cls = cls;

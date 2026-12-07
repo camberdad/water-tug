@@ -2159,7 +2159,7 @@ export class UI {
 					</section>
 					<section>
 						<h3>Towing (aboard the tug)</h3>
-						${ row( t( '⋯', 'Towline' ), 'Make fast / cast off<small>Bring the tow post within reach of a vessel’s bow or stern, moving with her</small>' ) }
+						${ row( t( '⋯', 'Towline' ), 'Make fast / cast off<small>The tow post (or your bow, for the bow line) within reach of a vessel’s bitt, moving with her</small>' ) }
 						${ row( t( 'Heave' ), 'Heave in the towline<small>Hold. The winch slows under load and stalls past its pull</small>' ) }
 						${ row( t( 'Pay out' ), 'Pay out the towline<small>Hold. A longer line is springier: it takes a snatch better</small>' ) }
 						${ row( t( '⋯', 'Right boat' ), 'Right a capsized boat' ) }
@@ -2202,7 +2202,7 @@ export class UI {
 					</section>
 					<section>
 						<h3>Towing (aboard the tug)</h3>
-						${ row( k( 'G' ), 'Make fast / cast off the towline<small>Tow post within reach of a bow or stern, moving with her</small>' ) }
+						${ row( k( 'G' ), 'Make fast / cast off<small>The tow post (towline) or your bow (bow line) within reach of a vessel’s bitt, moving with her; nothing in reach: cast off</small>' ) }
 						${ row( k( 'Q' ), 'Heave in<small>Hold. Slows under load, stalls past the winch’s pull</small>' ) }
 						${ row( k( 'Z' ), 'Pay out<small>Hold. Watch the strain bar: past its breaking load the line parts</small>' ) }
 						${ row( k( 'X' ), 'Right a capsized boat' ) }
@@ -2221,8 +2221,8 @@ export class UI {
 					</section>
 				</div>
 				<div class="tw-help-guide">
-					<span class="is-keys"><b>How to play:</b> take the tug out (E at the helm), bring her tow post up to a barge's or a broken-down boat's bow or stern and make fast (G). Take up the slack gently: a heavy tow takes the tug's whole pull to get going and keeps going when you stop. Watch the towline's strain: snatch it and it parts. Knocks dent both hulls. Fuel and repairs at the harbour (U by the pier).</span>
-					<span class="is-touch"><b>How to play:</b> take the tug out (Use at the helm), bring her tow post up to a barge's or a broken-down boat's bow or stern and make fast (⋯ &gt; Towline). Take up the slack gently: a heavy tow keeps going when you stop. Watch the towline's strain: snatch it and it parts. Fuel and repairs at the harbour (⋯ &gt; Services by the pier).</span>
+					<span class="is-keys"><b>How to play:</b> take a job at harbour services (U by the pier: the Jobs tab), take the tug out (E at the helm), bring her tow post up to your tow's bow or stern and make fast (G). Deliver her inside the destination's buoys, stopped and lined up. Take up the slack gently: a heavy tow takes the tug's whole pull to get going and keeps going when you stop. Watch the towline's strain: snatch it and it parts. Knocks dent both hulls. Fuel and repairs at the harbour (U by the pier).</span>
+					<span class="is-touch"><b>How to play:</b> take a job at harbour services (⋯ &gt; Services by the pier: the Jobs tab), take the tug out (Use at the helm), bring her tow post up to your tow's bow or stern and make fast (⋯ &gt; Towline). Deliver her inside the destination's buoys, stopped. Take up the slack gently: a heavy tow keeps going when you stop. Watch the towline's strain: snatch it and it parts. Fuel and repairs at the harbour (⋯ &gt; Services by the pier).</span>
 					<button type="button" class="gm-btn is-ghost tw-help-replay">Replay the guide</button>
 				</div>
 			</div>`;

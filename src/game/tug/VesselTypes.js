@@ -87,6 +87,10 @@ export const VESSEL_TYPES = {
 
 export const VESSEL_IDS = Object.keys( VESSEL_TYPES );
 
+// where a line can go on a vessel: bow and stern on every one; barges and ships have bitts on both sides too,
+// fore and aft (a tug works a ship from her shoulders and quarters, or lies alongside on two lines)
+export const BITT_NAMES = { bow: 'bow', stern: 'stern', portBow: 'port bow', stbdBow: 'starboard bow', portQtr: 'port quarter', stbdQtr: 'starboard quarter' };
+
 // the towline (Phase 1: one grade, the winch upgrades of Phase 3 scale it)
 export const TOWLINE = {
 	mbl: 60000, // N: minimum breaking load of the stock hawser (about 2.3x the lobster boat's bollard pull)
@@ -101,3 +105,8 @@ export const TOWLINE = {
 	reach: 16, // m from the tow hook to a vessel's tow point to make fast
 	relSpeed: 2.5, // m/s: the most the two can be moving apart (or together) to get a line across
 };
+
+// Phase 2: the bow line, from a bitt on the tug's foredeck: a short, stout line (the same rope) for working a
+// ship push-pull (bow against her side, pushing ahead, pulling astern on the line) or lying alongside her on two
+// lines. Its capstan heaves and pays out like the winch when it is the only line out.
+export const BOWLINE = { minLength: 2, maxLength: 15, reach: 8 };
