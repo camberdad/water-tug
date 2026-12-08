@@ -1,6 +1,7 @@
 import { FISH, fishValue, fishLengthCm, TROPHY_VALUE } from './FishTable.js';
 import { defaultUpgrades, gearStats, nextLevel, UPGRADES, FUEL_PRICE, REPAIR_PRICE, BOAT_TRACKS } from './Gear.js';
 import { BOATS, applyBoat } from './BoatCatalog.js';
+import { tugLock } from './tug/Career.js';
 
 const SAVE_KEY = 'watertug.save.v1';
 
@@ -29,8 +30,8 @@ export class GameState {
 		this.boats = [ 'lobster' ]; // boats owned
 		// treasure diving (1.19): { opened: { chest id: unix s }, found: [ wreck ids ], maps: [ { id, tier, x, y, z } ] }
 		this.diving = { opened: {}, found: [], maps: [] };
-		// Water Tug (Phase 2): the towing career: reputation (from jobs well done; it opens the bigger jobs), jobs
-		// done by kind and what they paid. Phase 3 builds the tug tiers on it
+		// Water Tug: the towing career: reputation (from jobs well done: your rank, which opens the bigger tugs and
+		// with them the bigger jobs; tug/Career.js), jobs done and failed, by kind, and what they paid
 		this.career = newCareer();
 		this._nextId = 1;
 		this.listeners = new Set();
@@ -43,11 +44,12 @@ export class GameState {
 
 	}
 
-	// buy a boat (it becomes the one in use); null when unknown, owned or unaffordable
+	// buy a tug (she becomes the one in use); null when not for sale, owned, above your rank or unaffordable
+	// (Career.tugLock says which)
 	buyBoat( id ) {
 
 		const b = BOATS[ id ];
-		if ( ! b || this.boats.includes( id ) || b.price > this.money ) return null;
+		if ( ! tugLock( this, id ).ok ) return null;
 		this.money -= b.price;
 		this.boats.push( id );
 		this.useBoat( id );
@@ -449,7 +451,7 @@ export class GameState {
 
 function newCareer() {
 
-	return { rep: 0, jobs: 0, failed: 0, jobPay: 0, byKind: { haul: 0, rescue: 0, pilot: 0 } };
+	return { rep: 0, jobs: 0, failed: 0, jobPay: 0, byKind: { haul: 0, rescue: 0, pilot: 0, salvage: 0 } };
 
 }
 

@@ -3,7 +3,9 @@
 **Work the harbour.** A browser game about tugboats, forked from Water Wars and built on
 [Tidewater](https://github.com/dgreenheck/tidewater) (MIT, © DRG Software Solutions LLC). It keeps Tidewater's
 island, ocean, sky and boats, and Water Wars' harbour, boats, upgrades and multiplayer. The guns are gone: you tow
-barges, rescue boats that have broken down and pilot ships into their berths, on towlines with real physics.
+barges, rescue boats that have broken down, pilot ships into their berths and bring dead freighters in from the
+Deep Water, on towlines with real physics. Every job builds your reputation; your rank opens bigger tugs, and a
+bigger tug opens bigger work.
 
 The plan, the map of what was kept and changed, and the roadmap are in [docs/WATER_TUG_PLAN.md](docs/WATER_TUG_PLAN.md).
 
@@ -25,12 +27,17 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   server, and its own room, apart from Water Wars).
 - **Take the helm.** Board your boat at the pier and press `E` at the wheel. `W A S D` for throttle and rudder.
 - **Take a job.** Press `U` at harbour services (alongside the pier, at the dock kiosk or at any sea station):
-  the **Jobs** tab has three offers, one of each kind, with new ones every 5 minutes and after each job.
-  - **Barge hauling:** a moored barge from the barge berth or a sea station to another. Container barges pay more.
+  the **Jobs** tab has four offers, one of each kind, with new ones every 5 minutes and after each job. Each job
+  is rated for a tug: an offer your tug is too small for says which one it needs.
+  - **Barge hauling:** a moored barge from the barge berth or a sea station to another. Container barges pay more
+    and need a Coastal Utility.
   - **Rescue and salvage:** a boat adrift, aground (pull her off first) or leaking (she founders on a timer), out
-    on the water. Bring her to the pier berth. The clock starts when you take it.
-  - **Harbour piloting** (from reputation 15): bring a freighter from the outer anchorage into the deepwater
-    berth between the dolphins, or take one out.
+    on the water. Bring her to the pier berth. The clock starts when you take it. The ones further out need a
+    Coastal Utility.
+  - **Harbour piloting** (a Heavy Azimuth): bring a freighter from the outer anchorage into the deepwater berth
+    between the dolphins, or take one out.
+  - **Ocean salvage** (an Ocean Salvage tug): a dead freighter 1.5 to 2 km out in the Deep Water, drifting or
+    sinking. Bring her in to the outer anchorage. Take up the strain gently and give her a long line for the swell.
 - **Find her.** The job card (top left) says where she is and how far. An on-screen marker points to her
   (yellow) and then to where she's going (green); on the minimap she blinks yellow and the destination is green.
 - **Towing.** Bring your stern within 16 m of one of her bitts (bow or stern; barges and ships have side bitts
@@ -58,10 +65,32 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   vessel, and so do the dock and the seabed. A holed vessel leaks, founders and sinks. Your tug's pumps patch
   her up after a while without a knock. Repairs are a harbour service (`U`). If your tug's hull runs out, the yard
   tows her in, for a fifth of your money.
-- **Diesel** costs money: mind the gauge. Fill up at harbour services.
+- **Diesel** costs money: mind the gauge. Fill up at harbour services. A bigger tug burns more, and her bigger
+  hull has more points to repair.
 - **On the side:** fishing from the beach, the pier or the boat (`R`), stern rods, the trawl net (not while
   towing) and treasure diving on the sunken wrecks are still here from Water Wars.
-- **Coming next:** a career with four tug tiers, upgrades and a shipyard. See the plan.
+- **Your career.** Reputation is your experience. It sets your rank: Deckhand, Mate (10), Skipper (30), Tug
+  Master (60), Harbour Pilot (100), Salvage Master (160). A promotion is announced when you deliver, and the
+  harbour services' **Career** tab shows your rank, the bar to the next and your jobs by kind.
+- **The Shipyard** (harbour services, `U`). Four tugs, each opened by a rank and then bought:
+
+  | Tug | Price | Rank | Bollard pull | Rated for |
+  |---|---|---|---|---|
+  | Harbor Skiff | yours at the start | Deckhand | 2.7 t | deck barges, rescues near the harbour |
+  | Coastal Utility | $40,000 | Mate | 6.1 t | container barges, rescues further out |
+  | Heavy Azimuth | $150,000 | Skipper | 13 t | harbour piloting |
+  | Ocean Salvage | $400,000 | Tug Master | 24 t | ocean salvage |
+
+  A bigger tug is heavier and slower to turn, and burns more diesel. The Heavy Azimuth has a **Z-drive**: the
+  wheel swings her propeller, so with some throttle she turns nearly on the spot, ahead or astern, and backs nearly as
+  hard as she pulls.
+- **Refit** (harbour services, `U`): each tug's own upgrades.
+  - **Engine power:** more bollard pull and a faster prop.
+  - **Winch cable:** a stronger towline (up to 3.2 times the breaking load). Fit it before a bigger engine.
+  - **Hull armour:** more hull points.
+  - **Fuel capacity:** a bigger tank.
+  - **Damage control:** from a bilge pump to a self-sealing hull, she patches her own dents at sea, faster at
+    each level.
 
 | Key | Action |
 |---|---|
@@ -110,7 +139,8 @@ to the home screen, with a button that saves your progress and installs it. The 
 |---|---|
 | `src/game/tug/TowPhysics.js` | Towing physics, pure: `TowlineModel` (an elastic, damped hawser that goes slack, stalls the winch and parts past its breaking load) and `Hull2D` (a towed hull: resistance, lateral strips, the Munk moment, added mass, wind, moorings, grounding) |
 | `src/game/tug/Towing.js` | The towing game: the jobs' vessels, the towline and bow line coupled into the tug's 120 Hz substeps, hull contacts and knock damage (the fendered bow), hitching (`G`), the winch (`Q` / `Z`), the snap |
-| `src/game/tug/Jobs.js` | The jobs, pure: dock zones, the delivery test, pay and reputation, the seeded offers |
+| `src/game/tug/Jobs.js` | The jobs, pure: dock zones, the delivery test, pay and reputation, the seeded offers, the tug tier each job needs |
+| `src/game/tug/Career.js` | The career, pure: the ranks, your rank for a reputation, which tugs the shipyard will sell you |
 | `src/game/tug/JobBoard.js` | The job board (`game.jobs`): offers, the active job and its vessel, the hold timer, the job card, the waypoint, zone buoys and the deepwater berth's dolphins |
 | `src/game/tug/Vessel.js`, `VesselTypes.js` | The vessels: barges (procedural), the freighter and the disabled boats (repainted boat models), their wave pose, integrity, leaking and sinking |
 | `src/game/tug/Towline.js` | The rope as drawn: hanging, taut, and whipping back when it parts |
@@ -121,12 +151,12 @@ to the home screen, with a button that saves your progress and installs it. The 
 | `src/game/Diving.js` | Treasure diving: the sunken wrecks, their chests and loot, treasure maps, air, the sharks |
 | `src/game/Trawl.js`, `SternRods.js` | The trawl net and the stern rod holders |
 | `src/game/PauseMenu.js`, `src/audio/AudioSettings.js` | The Escape menu and the player's sound settings |
-| `src/game/BoatCatalog.js`, `Boats.js` | The boats you can buy (stats, model fitting) and their loader |
+| `src/game/BoatCatalog.js`, `Boats.js` | The four tug tiers (pull, line, mass, turning, the Z-drive, model fitting) and their loader |
 | `src/game/DangerZones.js`, `Harbours.js` | The distance tiers and their buoys; safe zones and the eight sea stations |
 | `src/game/FishTable.js`, `Bites.js` | The species, rarity tiers, values and bite odds |
 | `src/game/HighScores.js`, `firebase/database.rules.json` | The high-score board (offline until `LEADERBOARD_CONFIG.DATABASE_URL` is set) and its database rules |
 | `src/game/Multiplayer.js` | Open-world multiplayer: joining, sending your boat, drawing other players |
-| `src/game/Gear.js`, `GameState.js`, `GameHUD.js` | Upgrade tracks by category, the save (with the career: reputation and jobs), the tabbed shop (with the Jobs tab) |
+| `src/game/Gear.js`, `GameState.js`, `GameHUD.js` | Upgrade tracks by category (the Refit), the save (with the career: reputation and jobs), the tabbed harbour services (Jobs, Services, Shipyard, Refit, Career) |
 | `tools/boats/convert.mjs` | Converts the boat models (OBJ/FBX) into `public/models/boats/` |
 
 The rest (rendering engine, ocean, sky, world, audio, fishing) is Tidewater's. See below and `CREDITS.md`.

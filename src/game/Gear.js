@@ -2,8 +2,8 @@
 // gearStats( state.upgrades ), so buying a level is just state.upgrades[ key ]++ and the stats follow.
 //
 // Each track: levels[ 0 ] is what you start with; cost is the price of that level (0 for the first).
-// `cat` groups the tracks into the shop's tabs: 'boat', 'fishing', 'diving'. (Water Tug: the Water Wars weapons,
-// the harpoon and the salvage gear for plunder are gone; the tug upgrades of Phase 3 join the boat tab.)
+// `cat` groups the tracks into the shop's tabs: 'boat' (the Refit tab), 'fishing', 'diving'. (Water Tug: the Water
+// Wars weapons, the harpoon and the salvage gear for plunder are gone; Phase 3 made the boat tab the tug's refit.)
 export const UPGRADES = {
 	// ---------------------------------------------------------------- fishing
 	line: { cat: 'fishing', name: 'Fishing line', levels: [
@@ -83,26 +83,53 @@ export const UPGRADES = {
 		{ cost: 120000, label: 'Closed-circuit rebreather', airS: 600, diveMul: 1.8, depthRating: 100 },
 	] },
 
-	// ---------------------------------------------------------------- boat
-	armor: { cat: 'boat', name: 'Hull armour', levels: [
-		{ cost: 0, label: 'Fibreglass hull', hullHP: 100 },
-		{ cost: 200, label: 'Doubled planking', hullHP: 160 },
-		{ cost: 650, label: 'Steel bow plates', hullHP: 250 },
-		{ cost: 1600, label: 'Full steel cladding', hullHP: 400 },
-		{ cost: 4000, label: 'Composite armour', hullHP: 650 },
-		{ cost: 25000, label: 'Reactive armour', hullHP: 1000 },
-		{ cost: 90000, label: 'Battleship plating', hullHP: 1600 },
-	] },
-	engine: { cat: 'boat', name: 'Engine', levels: [
+	// ---------------------------------------------------------------- the tug's refit (Water Tug, Phase 3)
+	// fitted to each tug separately (BOAT_TRACKS): Engine Power, Winch Cable Strength, Hull Armour, Fuel Capacity,
+	// and damage control. speedMul: x power (BoatCatalog.applyBoat: the bollard pull, a little top speed);
+	// lineMul: x the hawser's breaking load (on top of the tug's own rating)
+	engine: { cat: 'boat', name: 'Engine power', levels: [
 		{ cost: 0, label: 'Tired diesel', speedMul: 1 },
-		{ cost: 300, label: 'Rebuilt diesel', speedMul: 1.15 },
-		{ cost: 700, label: 'Turbo diesel', speedMul: 1.3 },
-		{ cost: 1800, label: 'Twin turbo diesel', speedMul: 1.5 },
-		{ cost: 4200, label: 'Racing V8 inboard', speedMul: 1.75 },
-		{ cost: 20000, label: 'Gas turbine', speedMul: 2.0 },
-		{ cost: 75000, label: 'Hydrofoil jet drive', speedMul: 2.25 },
+		{ cost: 2000, label: 'Rebuilt diesel', speedMul: 1.15 },
+		{ cost: 5000, label: 'Turbo diesel', speedMul: 1.3 },
+		{ cost: 12000, label: 'Twin turbo diesels', speedMul: 1.5 },
+		{ cost: 30000, label: 'High-output diesels', speedMul: 1.75 },
+		{ cost: 80000, label: 'Diesel-electric hybrid', speedMul: 2.0 },
+		{ cost: 200000, label: 'Twin power packs', speedMul: 2.25 },
 	] },
-	hold: { cat: 'boat', name: 'Fish hold', levels: [
+	winch: { cat: 'boat', name: 'Winch cable', levels: [
+		{ cost: 0, label: 'Manila hawser', lineMul: 1 },
+		{ cost: 3000, label: 'Polyester hawser', lineMul: 1.35 },
+		{ cost: 12000, label: 'Nylon hawser', lineMul: 1.8 },
+		{ cost: 40000, label: 'Steel wire towline', lineMul: 2.4 },
+		{ cost: 110000, label: 'Dyneema hawser', lineMul: 3.2 },
+	] },
+	armor: { cat: 'boat', name: 'Hull armour', levels: [
+		{ cost: 0, label: 'Standard plating', hullHP: 100 },
+		{ cost: 1500, label: 'Doubled plating', hullHP: 160 },
+		{ cost: 4000, label: 'Steel bow plates', hullHP: 250 },
+		{ cost: 10000, label: 'Full steel cladding', hullHP: 400 },
+		{ cost: 25000, label: 'Ice-class plating', hullHP: 650 },
+		{ cost: 60000, label: 'Reinforced double hull', hullHP: 1000 },
+		{ cost: 150000, label: 'Salvage-grade hull', hullHP: 1600 },
+	] },
+	fuel: { cat: 'boat', name: 'Fuel capacity', levels: [
+		{ cost: 0, label: 'Stock tank', fuelL: 40 },
+		{ cost: 1000, label: 'Day tank', fuelL: 80 },
+		{ cost: 2500, label: 'Twin tanks', fuelL: 150 },
+		{ cost: 6000, label: 'Long-range tanks', fuelL: 300 },
+		{ cost: 15000, label: 'Expedition tanks', fuelL: 600 },
+		{ cost: 40000, label: 'Ocean-going tanks', fuelL: 1200 },
+	] },
+	pumps: { cat: 'boat', name: 'Damage control', levels: [
+		{ cost: 0, label: 'A bucket', repairHPs: 0 },
+		{ cost: 2500, label: 'Bilge pump and patch kit (slow self-repair)', repairHPs: 0.6 },
+		{ cost: 7000, label: 'Damage-control crew (self-repair)', repairHPs: 1.6 },
+		{ cost: 18000, label: 'Sealed compartments (fast self-repair)', repairHPs: 3.5 },
+		{ cost: 50000, label: 'Repair drones (rapid self-repair)', repairHPs: 7 },
+		{ cost: 120000, label: 'Self-sealing hull', repairHPs: 14 },
+	] },
+	// the fish hold is fitted to the boat too, but it's fishing gear: the Fishing tab
+	hold: { cat: 'fishing', name: 'Fish hold', levels: [
 		{ cost: 0, label: 'Cooler', holdKg: 30 },
 		{ cost: 120, label: 'Ice chest', holdKg: 70 },
 		{ cost: 400, label: 'Insulated fish hold', holdKg: 160 },
@@ -110,26 +137,10 @@ export const UPGRADES = {
 		{ cost: 15000, label: 'Blast-freezer hold', holdKg: 600 },
 		{ cost: 50000, label: 'Factory-ship hold', holdKg: 1200 },
 	] },
-	fuel: { cat: 'boat', name: 'Fuel tank', levels: [
-		{ cost: 0, label: '10.6 gal tank', fuelL: 40 },
-		{ cost: 150, label: '21 gal tank', fuelL: 80 },
-		{ cost: 380, label: '40 gal tank', fuelL: 150 },
-		{ cost: 900, label: '79 gal long-range tanks', fuelL: 300 },
-		{ cost: 8000, label: '159 gal expedition tanks', fuelL: 600 },
-		{ cost: 25000, label: '317 gal ocean-crossing tanks', fuelL: 1200 },
-	] },
-	pumps: { cat: 'boat', name: 'Damage control', levels: [
-		{ cost: 0, label: 'A bucket', repairHPs: 0 },
-		{ cost: 350, label: 'Bilge pump and patch kit (slow self-repair)', repairHPs: 0.6 },
-		{ cost: 1100, label: 'Damage-control crew (self-repair)', repairHPs: 1.6 },
-		{ cost: 3000, label: 'Sealed compartments (fast self-repair)', repairHPs: 3.5 },
-		{ cost: 20000, label: 'Repair drones (rapid self-repair)', repairHPs: 7 },
-		{ cost: 70000, label: 'Self-sealing nano hull', repairHPs: 14 },
-	] },
 };
 
 export const CATEGORIES = [
-	{ id: 'boat', name: 'Boat' },
+	{ id: 'boat', name: 'Refit' },
 	{ id: 'fishing', name: 'Fishing' },
 	{ id: 'diving', name: 'Diving' },
 ];

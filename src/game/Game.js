@@ -9,7 +9,7 @@ import { FishStand } from './FishStand.js';
 import { Chandlery } from './Chandlery.js';
 import { CatchDisplay } from './CatchDisplay.js';
 import { UPGRADES, fuelBurn, isBoatTrack } from './Gear.js';
-import { BOATS } from './BoatCatalog.js';
+import { BOATS, tugHandling } from './BoatCatalog.js';
 import { GameHUD } from './GameHUD.js';
 import { Minimap } from './Minimap.js';
 import { Guide } from './Guide.js';
@@ -131,9 +131,8 @@ export class Game {
 		const b = this.app.boatCtl;
 		if ( b && this._engineBase ) {
 
-			// the hull's physics is tuned for a work boat: past about 2x power it capsizes at speed, so the
-			// combined engine x boat multiplier eases toward 2 (every upgrade still adds, never past the edge)
-			const sm = 1 + Math.tanh( g.speedMul - 1 ); // eases toward 2 (the stabiliser keeps it upright)
+			// Water Tug, Phase 3: the tug in use's bollard pull and propeller pitch, with the engine upgrade
+			// (BoatCatalog.applyBoat: the combined power eases toward 2x, past which the hull capsizes at speed)
 			// Water Wars 1.13.6: a boat built for speed (BoatCatalog `engineBoost`, the WaveCutter) goes on
 			// gaining with each engine upgrade past that edge: its extra thrust and propeller pitch grow with the
 			// engine level, all of it at the top engine (it planes on its own hull: the stabiliser holds it)
@@ -141,9 +140,12 @@ export class Game {
 			const top = UPGRADES.engine.levels.length - 1;
 			const k = eb ? Math.min( 1, ( this.state.upgrades.engine | 0 ) / top ) : 0;
 			const thrustK = eb ? 1 + ( eb.thrust - 1 ) * k : 1, pitchK = eb ? 1 + ( eb.pitch - 1 ) * k : 1;
-			this._power = sm * Math.sqrt( thrustK ); // the engine's power (fuel burn follows it)
-			b.maxThrust = this._engineBase.maxThrust * sm * sm * thrustK;
-			b.pitchSpeed = this._engineBase.pitchSpeed * sm * pitchK;
+			this._power = g.power * Math.sqrt( thrustK ); // the engine's power (fuel burn follows it)
+			b.maxThrust = g.pullN * thrustK;
+			b.pitchSpeed = g.pitch * pitchK;
+			// a Z-drive turns her thrusters right round: as much push astern as ahead, nearly
+			b.reverseFactor = g.azimuth ? 0.85 : 0.45;
+			b.handling = tugHandling( this.state.boat );
 
 		}
 

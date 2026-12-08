@@ -2,13 +2,16 @@ import { Mesh, Vector3 } from '../../engine/index.js';
 import { prepare, mergePrepared, box, cylinder, sphere, mat4 } from '../../world/boat/GeoKit.js';
 import { createPropMaterial } from '../GameMaterials.js';
 import * as U from '../Units.js';
-import { DOCK_ZONES, HOLD_S, dolphinsOf, zoneCheck, jobPay, jobRep, makeOffers, rng, toZone } from './Jobs.js';
+import { DOCK_ZONES, HOLD_S, KIND_NAMES, dolphinsOf, zoneCheck, jobPay, jobRep, makeOffers, rng, toZone } from './Jobs.js';
 import { VESSEL_TYPES } from './VesselTypes.js';
+import { tierName } from '../BoatCatalog.js';
+import { rankOf, tugsOpenedAt } from './Career.js';
 
 // Water Tug, Phase 2: the job board and the job in hand. game.jobs is this object.
 //
-//   the board         three offers at harbour services (U at the pier, the dock kiosk or a sea station: the
-//                     Jobs tab), one of each kind, refreshed every few minutes and after each job
+//   the board         four offers at harbour services (U at the pier, the dock kiosk or a sea station: the
+//                     Jobs tab), one of each kind, refreshed every few minutes, after each job and when you
+//                     change tugs. A job above your tug's rating shows locked (Phase 3)
 //   the job           accept one: her vessel is put where the job says (moored at a berth, adrift, leaking or
 //                     aground out on the water). Pick her up (make a line fast: the clock starts, for a rescue it
 //                     runs from the start), bring her into the destination zone, stop her there lined up (a
@@ -62,7 +65,8 @@ const CSS = /* css */`
 .gm-mk.is-job-pick { color: #ffcf3a; } .gm-mk.is-job-drop { color: #76e5a0; }
 `;
 
-const KIND_WORDS = { haul: 'Barge hauling', rescue: 'Rescue & salvage', pilot: 'Harbour piloting' };
+// out on the water, far from any berth: the clock runs from the start, and the marker finds her
+const OUT_THERE = new Set( [ 'rescue', 'salvage' ] );
 
 const h = ( tag, cls, html ) => {
 
@@ -105,7 +109,8 @@ export class JobBoard {
 
 	refreshOffers() {
 
-		this.offers = makeOffers( rng( this._seed ++ ), { rep: this.game.state.career.rep } );
+		this._tier = this.game.state.stats.tier;
+		this.offers = makeOffers( rng( this._seed ++ ), { tier: this._tier } );
 		this.offersT = OFFER_REFRESH_S;
 
 	}
@@ -113,7 +118,10 @@ export class JobBoard {
 	canTake( job ) {
 
 		if ( this.active ) return { ok: false, why: 'Finish the job in hand first' };
-		if ( job.minRep && this.game.state.career.rep < job.minRep ) return { ok: false, why: `Needs reputation ${ job.minRep }` };
+		if ( ( job.minTier || 1 ) > this.game.state.stats.tier ) {
+			const name = tierName( job.minTier );
+			return { ok: false, why: `Needs ${ /^[AEIOU]/i.test( name ) ? 'an' : 'a' } ${ name } tug or bigger`, tier: true };
+		}
 		return { ok: true };
 
 	}
@@ -131,14 +139,14 @@ export class JobBoard {
 		job.vessel = v;
 		job.phase = 'pickup';
 		job.acceptedAt = this.time;
-		job.clockAt = job.kind === 'rescue' ? this.time : null;
+		job.clockAt = OUT_THERE.has( job.kind ) ? this.time : null;
 		job.knock0 = v.knocked;
 		job.holdT = 0;
 		this.active = job;
 		this.finished = null;
 		this.offers = this.offers.filter( ( j ) => j !== job );
 		this.marks( job );
-		this.game.toast( `${ job.title }: ${ v.name } · ${ job.kind === 'rescue' ? `follow the yellow marker to her, ${ farText( this.distTo( v.pos ) ) } out` : `she is at ${ job.fromName }` }`, 4200 );
+		this.game.toast( `${ job.title }: ${ v.name } · ${ OUT_THERE.has( job.kind ) ? `follow the yellow marker to her, ${ farText( this.distTo( v.pos ) ) } out` : `she is at ${ job.fromName }` }`, 4200 );
 		return true;
 
 	}
@@ -226,7 +234,9 @@ export class JobBoard {
 		const job = this.active, v = job.vessel, game = this.game;
 		const knocks = v.knocked - job.knock0, lateS = Math.max( 0, this.elapsed( job ) - job.timeS );
 		const pay = jobPay( job, { knocks, lateS } ), rep = jobRep( job, { knocks, lateS } );
+		const was = rankOf( game.state.career.rep ).index;
 		game.state.jobDone( job.kind, pay, rep );
+		const now = rankOf( game.state.career.rep );
 		for ( const L of game.towing.linesOn( v ) ) game.towing.castOff( false, L );
 		v.body.moor = { x: v.body.x, z: v.body.z, yaw: v.body.yaw };
 		v.state = 'moored';
@@ -236,7 +246,15 @@ export class JobBoard {
 		if ( knocks > 0.005 ) cut.push( `knocks −${ Math.round( Math.min( 1, knocks * 2.5 ) * 100 ) }%` );
 		if ( lateS > 0 ) cut.push( `${ Math.ceil( lateS / 60 ) } min late` );
 		game.toast( `Delivered! ${ v.name } is ${ job.kind === 'pilot' && job.zone === 'deep' ? 'alongside' : 'safe at' } ${ DOCK_ZONES[ job.zone ].name } · $${ pay.toLocaleString() }${ cut.length ? ` (${ cut.join( ', ' ) })` : '' } · +${ rep } reputation`, 5200 );
-		this.finished = { job, ok: true, pay, rep, t: 7 };
+		// a promotion: the new rank, and the tug it opens at the shipyard
+		if ( now.index > was ) {
+
+			const opened = tugsOpenedAt( now.index );
+			game.toast( `Promoted to ${ now.title }!${ opened.length ? ` The ${ opened.join( ' and the ' ) } is for sale at the Shipyard (U).` : '' }`, 6500 );
+
+		}
+
+		this.finished = { job, ok: true, pay, rep, t: 7, rank: now.index > was ? now.title : null };
 		this.end( job );
 
 	}
@@ -278,7 +296,8 @@ export class JobBoard {
 		if ( ! this.active ) {
 
 			this.offersT -= dt;
-			if ( this.offersT <= 0 ) this.refreshOffers();
+			// (a new tug: a new board, leaning toward her work)
+			if ( this.offersT <= 0 || this.game.state.stats.tier !== this._tier ) this.refreshOffers();
 
 		}
 
@@ -460,7 +479,7 @@ export class JobBoard {
 			this.set( E.kind, 'k', fin.ok ? 'Delivered' : 'Job failed' );
 			this.set( E.title, 't', fin.job.title );
 			this.set( E.todo, 'd', fin.ok ? `Paid $${ fin.pay.toLocaleString() } · +${ fin.rep } reputation` : `${ fin.why } · ${ fin.rep } reputation` );
-			this.set( E.hint, 'h', 'New jobs at harbour services (U)' );
+			this.set( E.hint, 'h', fin.rank ? `Promoted to ${ fin.rank }! New tugs and jobs at harbour services (U)` : 'New jobs at harbour services (U)' );
 			this.set( E.pay, 'p', '' );
 			this.set( E.time, 'm', '' );
 			return;
@@ -468,17 +487,18 @@ export class JobBoard {
 		}
 
 		const v = job.vessel, zone = DOCK_ZONES[ job.zone ];
-		this.set( E.kind, 'k', KIND_WORDS[ job.kind ] );
+		this.set( E.kind, 'k', KIND_NAMES[ job.kind ] );
 		this.set( E.title, 't', `${ job.title } · ${ v.name }` );
 		let todo, hint = '';
 		const lines = this.game.towing.linesOn( v ).length;
 		if ( job.phase === 'pickup' ) {
 
 			const d = farText( this.distTo( v.pos ) );
-			todo = job.kind === 'rescue' ? `Find her (yellow marker) · ${ d }` : `Pick her up at ${ job.fromName } · ${ d }`;
+			todo = OUT_THERE.has( job.kind ) ? `Find her (yellow marker) · ${ d }` : `Pick her up at ${ job.fromName } · ${ d }`;
 			if ( v.state === 'aground' ) hint = 'Aground: pull her off gently, she tears open on a snatch';
 			else if ( v.leak > 0 ) hint = `Leaking: ${ Math.round( v.integrity * 100 ) }% afloat`;
 			else if ( job.kind === 'pilot' ) hint = 'A heavy ship: two lines (G at her side with your bow) to push and pull';
+			else if ( job.kind === 'salvage' ) hint = 'A heavy ship: take up the strain gently, a long line rides the swell';
 
 		} else {
 
@@ -589,7 +609,9 @@ export class JobBoard {
 export function offerLine( job ) {
 
 	const zone = DOCK_ZONES[ job.zone ], type = VESSEL_TYPES[ job.type ];
-	const where = job.kind === 'rescue' ? `${ farText( job.dist ) } out, band ${ job.tier } → ${ zone.name }` : `${ job.fromName } → ${ zone.name } · ${ farText( job.dist ) }`;
+	const where = job.kind === 'rescue' ? `${ farText( job.dist ) } out, band ${ job.tier } → ${ zone.name }`
+		: job.kind === 'salvage' ? `the Deep Water → ${ zone.name }, ${ farText( job.dist ) }`
+			: `${ job.fromName } → ${ zone.name } · ${ farText( job.dist ) }`;
 	return `${ type.label }, ${ Math.round( type.mass / 1000 ) } t · ${ where } · ${ clock( job.timeS ) }`;
 
 }

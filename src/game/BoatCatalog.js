@@ -16,17 +16,31 @@
 //   cut: boxes { min, max, dark } in the boat frame: triangles inside one are removed (dark: only
 //        near-black ones), e.g. doors that block the way
 // Model axes: `up` and `fwd` name the source axes ('x' | 'y' | 'z', with '-' to flip) that become +Y and +Z.
+//
+// Water Tug, Phase 3: the four tug tiers (TUG_TIERS) carry a `tug` block:
+//   tier     1..4: the jobs she is rated for (Jobs.js minTier)      rank   the career rank she needs (Career.js)
+//   pull     kN of bollard pull with the stock engine (BoatController.maxThrust; the engine upgrade adds)
+//   pitch    m/s, the propeller's pitch speed (her top speed follows it; the engine upgrade adds)
+//   line     x the stock hawser's breaking load (her winch and bitts; the winch cable upgrade adds)
+//   mass     x her effective mass in surge and sway (a heavy tug is hard to yank about and carries her way)
+//   yaw      x her yaw inertia (about mass x (length / 8.2)^2; the Ocean Salvage tug less, with a bigger rudder,
+//            rudderMul, so she still answers the wheel)                    burn   x the fuel she burns for her power
+//   azimuth  a Z-drive: her thrusters swing with the wheel, so she turns nearly on the spot (BoatController)
+//   speedKn  her top speed with the stock engine, for the shipyard (test/game-logic.mjs measures it)
+// Their speedMul is 1: the engine upgrade alone scales the power, on top of `pull` and `pitch`.
 export const BOATS = {
 	lobster: {
-		name: 'Lobster boat', price: 0,
-		blurb: 'The old Downeast lobster boat you started with, a towing post bolted to her stern: your first tug. Slow, honest, cheap to run.',
+		name: 'Harbor Skiff', price: 0,
+		blurb: 'The old Downeast lobster boat you started with, a towing post bolted to her stern: your first tug. Light and quick, cheap to run. Deck barges and small boats.',
 		hullMul: 1, speedMul: 1, holdKg: 0, fuelMul: 1,
+		tug: { tier: 1, rank: 0, pull: 26, pitch: 16, line: 1, mass: 1, yaw: 1, burn: 1, speedKn: 19 },
 	},
 	// Water Wars 1.9: an open steel workboat (bow on +x, modelled in centimetres: fitted by length)
 	workboat: {
-		name: 'Harbour workboat', price: 25000, model: 'workboat',
-		blurb: 'An open steel workboat with a capstan and a big engine box. Cheap to run, quick off the mark, room for a good catch.',
-		hullMul: 1.25, speedMul: 1.25, holdKg: 90, fuelMul: 1.3,
+		name: 'Coastal Utility', price: 40000, model: 'workboat',
+		blurb: 'An open steel workboat with a capstan and a big engine box: more than twice the skiff\'s pull on a heavier line. Container barges and the boats further out.',
+		hullMul: 1.25, speedMul: 1, holdKg: 90, fuelMul: 1.6,
+		tug: { tier: 2, rank: 1, pull: 60, pitch: 11, line: 1.8, mass: 2.4, yaw: 3.1, burn: 1.6, speedKn: 18 },
 		up: 'y', fwd: 'x', length: 9.3, beam: 3.3, draft: 0.4, rudderMul: 1.1,
 		// the deck gun on the engine box, the cannon on the raised foredeck (its deck is a grating: rays
 		// fall through it, so the heights are given)
@@ -36,9 +50,10 @@ export const BOATS = {
 		helm: [ 0, - 2.5 ],
 	},
 	trawler: {
-		name: 'Harbour trawler', price: 60000, model: 'trawler',
-		blurb: 'A stout steel trawler with a big hold and thick plating. Shrugs off a knock alongside.',
-		hullMul: 1.7, speedMul: 1.1, holdKg: 220, fuelMul: 1.6, rudderMul: 1.5,
+		name: 'Heavy Azimuth', price: 150000, model: 'trawler',
+		blurb: 'A stout steel hull on twin Z-drives: her thrusters swing with the wheel, so she turns nearly on the spot and backs almost as hard as she pulls. Thick plating, a heavy line. Ships into their berths.',
+		hullMul: 1.7, speedMul: 1, holdKg: 220, fuelMul: 2.4, rudderMul: 1.5,
+		tug: { tier: 3, rank: 2, pull: 130, pitch: 8.5, line: 3, mass: 5, yaw: 11.6, burn: 2.4, azimuth: true, speedKn: 16 },
 		up: 'y', fwd: 'x', length: 12.5, beam: 4.6, draft: 1.1,
 		gun: [ 0, 3.3, - 1.5 ], cannon: [ 0, 1.9, 4.4 ], hitHalf: [ 2.4, 2.4, 6.2 ],
 	},
@@ -82,11 +97,12 @@ export const BOATS = {
 		helm: [ - 0.61, 0.14 ], // behind the wheel (starboard of the windshield)
 	},
 	ship: {
-		name: 'Deep-sea fishing ship', price: 400000, model: 'ship',
-		blurb: 'A full-size fishing ship: a fortress of a hull and a hold that never fills. The pride of the island.',
-		hullMul: 2.8, speedMul: 1.2, holdKg: 700, fuelMul: 3,
+		name: 'Ocean Salvage', price: 400000, model: 'ship',
+		blurb: 'A deep-sea salvage tug: a fortress of a hull, huge pull, a hawser that holds a ship, and the tanks to go far out. Dead ships from the deep water.',
+		hullMul: 2.8, speedMul: 1, holdKg: 700, fuelMul: 3.5,
+		tug: { tier: 4, rank: 3, pull: 240, pitch: 9.5, line: 5, mass: 9, yaw: 12, burn: 3.2, speedKn: 18 },
 		// sits deep: its working deck is a little under the waterline (the hull keeps the sea out)
-		up: 'y', fwd: 'z', length: 13, beam: 4.6, draft: 1.7, floorMin: - 0.6, rudderMul: 1.5,
+		up: 'y', fwd: 'z', length: 13, beam: 4.6, draft: 1.7, floorMin: - 0.6, rudderMul: 2.2,
 		// the hull material is plain white in the source. 1.18.2: sleek greys (was red, white, navy and cream: four
 		// hard bands that came out jagged on the big triangles): a charcoal bottom, a dark gunmetal hull and a
 		// pale grey house, blended into each other over 0.35 m (paintBlend)
@@ -113,6 +129,25 @@ export const BOATS = {
 
 export const BOAT_ORDER = Object.keys( BOATS );
 
+// Water Tug, Phase 3: the tugs the shipyard sells, smallest first (the other boats above are from Water Wars:
+// not for sale, but a save that has one can still take her out, rated as a Harbor Skiff)
+export const TUG_TIERS = [ 'lobster', 'workboat', 'trawler', 'ship' ];
+export const tugOf = ( id ) => ( BOATS[ id ] && BOATS[ id ].tug ) || BOATS.lobster.tug;
+export const tierName = ( tier ) => BOATS[ TUG_TIERS[ Math.max( 1, Math.min( 4, tier ) ) - 1 ] ].name;
+
+// how she handles (BoatController.handling): the boat's own handling (the superyacht's) with her weight as a tug
+export function tugHandling( id ) {
+
+	const b = BOATS[ id ] || BOATS.lobster, t = tugOf( id ), h = b.handling || {};
+	if ( ! b.handling && t.mass === 1 && t.yaw === 1 && ! t.azimuth ) return null;
+	return { ...h, mass: ( h.mass || 1 ) * t.mass, yaw: ( h.yaw || 1 ) * t.yaw, azimuth: !! t.azimuth, disc: t.pull / BOATS.lobster.tug.pull };
+
+}
+
+// the engine upgrade's power multiplier (engine level x the boat's speedMul), eased toward 2: the hull's physics
+// is tuned for a work boat, and past about 2x power it capsizes at speed (every upgrade still adds)
+export const easePower = ( m ) => 1 + Math.tanh( m - 1 );
+
 // Water Wars 1.13.5: where a boat lies at its harbour berth, off the east side of the pier head (x, m):
 // its side about a metre off the fenders like the lobster boat's, a little more for a wide boat, never
 // closer in than the lobster boat (the 8.8 m superyacht lay against the pier at the shared berth)
@@ -134,6 +169,16 @@ export function applyBoat( stats, id ) {
 	stats.holdKg += b.holdKg;
 	stats.fuelL = Math.round( stats.fuelL * b.fuelMul );
 	stats.boatName = b.name;
+	// the tug: her rating, and what the engine and winch upgrades make of her pull, speed and line
+	const t = tugOf( id ), e = easePower( stats.speedMul );
+	stats.tier = t.tier;
+	stats.pullN = t.pull * 1000 * e * e;
+	stats.pitch = t.pitch * ( 1 + ( e - 1 ) * 0.35 ); // (a tug's engine is for pulling: a little more speed)
+	stats.power = t.burn * e; // the fuel burn's multiplier
+	stats.lineMul = ( stats.lineMul || 1 ) * t.line;
+	stats.tugMass = t.mass;
+	stats.tugYaw = t.yaw;
+	stats.azimuth = !! t.azimuth;
 	return stats;
 
 }

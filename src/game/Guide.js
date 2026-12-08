@@ -69,7 +69,7 @@ const CARDS = [
 	{
 		eyebrow: 'Welcome to Water Tug',
 		title: 'Your harbour, your tug',
-		body: `<p>You run a <b>tug</b> out of the island harbour. The <b>job board</b> at harbour services (<b>U</b> by the pier) has the work: barges to haul between the berths and the sea stations, boats <b>broken down</b> or aground out on the water, and freighters to bring in to the deepwater berth. Take a job, get a line on her and bring her in.</p>
+		body: `<p>You run a <b>tug</b> out of the island harbour. The <b>job board</b> at harbour services (<b>U</b> by the pier) has the work: barges to haul between the berths and the sea stations, boats <b>broken down</b> or aground out on the water, and freighters to bring in to the deepwater berth. Take a job, get a line on her and bring her in. Jobs well done raise your rank, and each rank opens a bigger tug at the <b>Shipyard</b>: bigger tugs, bigger jobs.</p>
 			<p>Towing is a heavy job: a loaded barge outweighs your tug many times over. It takes your whole pull to get her moving, and once she's moving she <b>keeps going</b> when you stop. Hit her and both hulls take the knock. Snatch the towline taut and it can <b>part</b>.</p>`,
 	},
 	{
@@ -82,7 +82,7 @@ const CARDS = [
 			${ row( k( 'W' ), 'Take up the slack <b>gently</b>. The <b>strain bar</b> (top right) shows the pull against the line’s breaking load: past it for a moment, the line parts' ) }
 			${ row( k( 'S' ), 'A heavy tow carries her way: <b>slow down early</b>, or she runs you down' ) }
 			${ row( k( 'X' ), 'Right the tug if a hard pull heels her over' ) }
-			${ row( k( 'U' ), '<b>Harbour services</b> alongside the pier, at the dock kiosk or at the sea stations: fuel and repairs' ) }
+			${ row( k( 'U' ), '<b>Harbour services</b> alongside the pier, at the dock kiosk or at the sea stations: jobs, fuel and repairs, the Shipyard, your tug\'s Refit and your Career' ) }
 			${ row( k( 'Esc' ), '<b>Menu</b>: resume, settings, <b>return to the home dock</b> (not with a tow on) or exit to the title screen. Its <b>Audio</b> tab sets the volumes (M mutes)' ) }
 		</div>
 		<p style="margin:var(--tw-2) 0 0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">The sea gets rougher further out: three bands around the harbour marked by buoys, <b style="color:#e8d24a">Coastal Waters</b>, the <b style="color:#ff9a3a">Open Sea</b> and <b style="color:#ff4a3a">Deep Water</b>. On the minimap your job's vessel blinks yellow and her destination is green; deliver her inside the buoys, stopped (and lined up, at a berth). Knocks and lateness come off the pay. The old fishing gear is still aboard: the rod (R), stern rods (B), the trawl (N, not with a tow on) and diving (C).</p>`,

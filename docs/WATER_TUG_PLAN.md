@@ -9,8 +9,8 @@ The work runs in three phases. Each one ships playable, with `npm test` green.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Analysis, the asset map, the towline physics, hitching and unhitching | **done** |
-| 2 | Jobs (barge hauling, rescue and salvage, harbour piloting), dock zones, waypoints on the minimap, collision penalties | next |
-| 3 | Career: the money and reputation loop, the shipyard, four tug tiers, upgrades | after |
+| 2 | Jobs (barge hauling, rescue and salvage, harbour piloting), dock zones, waypoints on the minimap, collision penalties | **done** |
+| 3 | Career: the money and reputation loop, the shipyard, four tug tiers, upgrades | **done** |
 
 ---
 
@@ -234,26 +234,117 @@ The dolphins are solid (piles in the dock colliders).
 - a container barge pays more than a flat one
 - the career saves and loads
 
-## 4. Phase 3: career, shipyard, four tug tiers
+## 4. Phase 3: career, shipyard, four tug tiers (done)
 
-1. **Career save** (localStorage, `GameState`): cash, reputation and XP (levels unlock job grades), fuel, and
-   repair costs.
-2. **Four tug tiers**, each a hull, a bollard pull, a line rating and a top speed:
+### Modules
 
-   | Tier | Hull | Notes |
-   |---|---|---|
-   | Harbor Skiff | the lobster boat | the starter; light barges and small boats |
-   | Coastal Utility | the harbour workboat or trawler | container barges |
-   | Heavy Azimuth (Z-drive) | a new hull, two azimuth thrusters | turns on the spot; piloting jobs |
-   | Ocean Salvage | the deep-sea ship | the freighter; far-tier salvage |
+| File | What it does |
+|---|---|
+| `src/game/BoatCatalog.js` | `TUG_TIERS` and each tier's `tug` block; `applyBoat` turns them, with the refit, into `stats` (`tier`, `pullN`, `pitch`, `lineMul`, `power`, `azimuth`); `tugHandling` |
+| `src/game/tug/Career.js` | Pure: the ranks (`rankOf`), what a tug needs before it can be bought (`tugLock`), the tugs a rank opens |
+| `src/game/Gear.js` | The Refit tracks: engine power, winch cable (new), hull armour, fuel capacity, damage control |
+| `src/game/Game.js` | `applyGear`: the tug in use's bollard pull, propeller pitch, astern power and handling into `BoatController` |
+| `src/player/BoatController.js` | `handling.azimuth` (the Z-drive) and `handling.disc` (a bigger propeller) |
+| `src/game/GameHUD.js` | The **Shipyard**, **Refit** and **Career** tabs |
+| `src/game/tug/Jobs.js`, `JobBoard.js` | Each job's `minTier`, the ocean salvage job, the promotion toast |
 
-3. **Upgrades** (shipyard, per tug):
+### The career
 
-   | Upgrade | Raises |
-   |---|---|
-   | Engine Power | bollard pull (`BoatController.maxThrust`) |
-   | Winch Cable Strength | the line's MBL (`stats.lineMul`, already read by `Towing.mbl`) |
-   | Hull Armor | the hull's integrity and its knock resistance |
-   | Fuel Capacity | tank size |
+Reputation is the career's experience: every job delivered adds some (less for a battered or late tow), a job
+failed or given up takes some away. It sets your rank, and each rank opens the next tug at the Shipyard. A bigger
+tug is rated for bigger jobs: that is how a rank opens the bigger work.
 
-4. **Shipyard UI**: the existing tabbed shop and boat cards, restyled for tugs.
+| Rank | Reputation | Opens |
+|---|---|---|
+| Deckhand | 0 | (the Harbor Skiff) |
+| Mate | 10 | the Coastal Utility |
+| Skipper | 30 | the Heavy Azimuth |
+| Tug Master | 60 | the Ocean Salvage tug |
+| Harbour Pilot | 100 | |
+| Salvage Master | 160 | |
+
+The save (`GameState`, localStorage) keeps the money, the lifetime earnings, the career (reputation, jobs done and
+failed by kind, job pay), the tugs owned and each tug's own refit, her fuel and her hull. Diesel is $20 a litre,
+repairs $2 a hull point.
+
+### The four tug tiers
+
+| Tier | Tug | Hull | Price | Rank | Bollard pull | Line | Top speed | Mass | Rated for |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Harbor Skiff | the lobster boat, 8.2 m | free | Deckhand | 26 kN (2.7 t) | 6.1 t | 19 kn | ×1 | deck barges, rescues in band 1 |
+| 2 | Coastal Utility | the workboat, 9.3 m | $40,000 | Mate | 60 kN (6.1 t) | 11 t | 18 kn | ×2.4 | container barges, rescues in band 2 |
+| 3 | Heavy Azimuth | the trawler, 12.5 m, Z-drive | $150,000 | Skipper | 130 kN (13 t) | 18 t | 16 kn | ×5 | harbour piloting |
+| 4 | Ocean Salvage | the ship, 13 m | $400,000 | Tug Master | 240 kN (24 t) | 31 t | 18 kn | ×9 | ocean salvage |
+
+- A bigger tug can do all the smaller work. Each tier's stock line holds more than her stock pull.
+- **Mass** is her effective mass in surge and sway (`handling.mass`): a heavy tug is hard to yank about and carries
+  her way. Her **yaw inertia** is about mass × (length / 8.2)², since `setHull` scales pitch and roll but not yaw.
+  The Ocean Salvage tug has less, and a bigger rudder, so she still answers her wheel.
+- **`handling.disc`**: a bigger tug swings a bigger propeller, so the race over her rudder runs no faster for her
+  greater thrust. Without it, the bigger tugs spun at up to 110°/s.
+- **The Z-drive** (`handling.azimuth`): the thrust swings with the wheel, up to about 30°. Part of the push goes
+  sideways at the stern, so she turns nearly on the spot, ahead or astern, with no prop walk. Astern she has 85% of
+  her push (a rudder tug has 45%).
+- Fuel burn and tank size rise with each tier: 21 to 23 minutes flat out on a stock tank, whichever the tug.
+- The plan called for a new hull for the Heavy Azimuth. It uses the trawler's model with the Z-drive physics.
+- Boats from Water Wars that a save already has (the launch, the sport-fisher, the WaveCutter, the superyacht)
+  aren't for sale. They can still go out, rated as a Harbor Skiff.
+
+Measured on the real hull (`test/game-logic.mjs`): half throttle, full wheel, 12 s from rest.
+
+| Tug | Turned | Moved |
+|---|---|---|
+| Harbor Skiff | 176° | 23 m |
+| Coastal Utility | 115° | 29 m |
+| Heavy Azimuth | 239° | 16 m (75° on a plain rudder) |
+| Ocean Salvage | 93° | 34 m |
+
+### The Refit (per tug)
+
+| Upgrade | Levels | Raises |
+|---|---|---|
+| Engine power | 7, to $200,000 | Bollard pull (the power eases toward 2×, so pull toward about 3.4×), and a little top speed (35% of the power gain) |
+| Winch cable | 5, to $110,000 | The line's breaking load: ×1.35, ×1.8, ×2.4, ×3.2 on top of her own rating (towline and bow line) |
+| Hull armour | 7, to $150,000 | Hull points (× her hull's own multiplier) |
+| Fuel capacity | 6, to $40,000 | Tank size |
+| Damage control | 6, to $120,000 | Self-repair after a while without a knock |
+
+Each refit is fitted to one tug: a new tug starts with the basics. With a bigger engine her pull can pass her line's
+rating, so the winch cable comes first. The fish hold moved to the Fishing tab.
+
+### The jobs by grade
+
+| Kind | Grade | Needs |
+|---|---|---|
+| Barge hauling | deck barge / container barge | tier 1 / tier 2 |
+| Rescue and salvage | band 1 (260 to 620 m) / band 2 (760 to 1,250 m) | tier 1 / tier 2 |
+| Harbour piloting | the freighter in or out | tier 3 |
+| **Ocean salvage** (new) | a dead freighter 1,480 to 2,050 m out in the Deep Water, drifting or sinking, to the outer anchorage: about $46,000 to $62,000, up to $80,000 for a sinking one | tier 4 |
+
+- The board has four offers, one of each kind. A job above your tug's rating shows locked: "Needs a Coastal
+  Utility tug or bigger".
+- The board leans toward your tug: a skiff's board is mostly deck barges and always has work she's rated for.
+  A new tug deals a new board.
+- A promotion shows on the job card and in a toast that names the tug it opens.
+
+### The UI
+
+- **Shipyard** (was Boats): the four tugs with tier badges, bollard pull, line, hull, top speed, tank and the
+  Z-drive, as they'd sail with their own refit. Each shows what it is rated for, and either a price or what it
+  still needs (the rank, or the money).
+- **Refit** (was Boat): the five tracks. The engine reads as bollard pull and the winch cable as a breaking load,
+  in tonnes.
+- **Career**: rank and the bar to the next, jobs by kind, failures, job pay, your tug and her numbers, the next tug
+  to aim for, lifetime earnings.
+- The Jobs tab footer shows your rank and your tug's tier.
+
+### Tests
+
+`test/game-logic.mjs` has a Phase 3 block:
+
+- the tiers rise in price, rank, pull, line and mass; each stock line out-holds her pull; the skiff is unchanged
+  from Phase 2
+- the Refit tracks, tug labels, and the winch and engine in the stats
+- ranks and progress; the shipyard's rank-then-money lock
+- the job grades over 300 boards; a skiff always has work; ocean salvage lies in the Deep Water
+- on the real hull, each tier's top speed matches the shipyard; the Z-drive turns nearly on the spot; nothing spins

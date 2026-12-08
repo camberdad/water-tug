@@ -23,6 +23,7 @@ const _side = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _rud = new THREE.Vector3();
+const _azp = new THREE.Vector3();
 const _g = new THREE.Vector3();
 const _t = new THREE.Vector3();
 const _c1 = new THREE.Vector3();
@@ -102,7 +103,8 @@ export class BoatController {
 		// long hull spans the waves); heaveLag: s, the mean followed with this lag; stab / right: roll and
 		// pitch damping / righting of the stabiliser x; mass / yaw: x effective mass in surge and sway / yaw
 		// inertia (slower to speed up, stop and turn, without changing how it floats); lever / wheel / spool:
-		// x how fast the throttle lever and wheel move / x the engine's spool time
+		// x how fast the throttle lever and wheel move / x the engine's spool time. Water Tug: disc, x the
+		// propeller's disc area (the race over the rudder); azimuth, a Z-drive (the thrust swings with the wheel)
 		this.handling = null;
 		this.netDrag = 0; // N per (m/s)^2: a trawl net in the water (src/game/Trawl.js)
 		this.towDir = null; // world direction the net's warps pull the stern (null: straight astern)
@@ -472,18 +474,26 @@ export class BoatController {
 		else if ( dir < 0 ) thrust = - this.reverseFactor * this.maxThrust * n * n * Math.max( 0, 1 - Math.max( - u, 0 ) / ( this.pitchSpeed * 0.6 * Math.max( n, 0.2 ) ) );
 		thrust *= propWet;
 		this.thrust = thrust;
+		// Water Tug: a Z-drive (handling.azimuth) swings its thrusters with the wheel, up to about 30°: part of the
+		// push goes sideways at the stern, so she turns on the spot, ahead or astern, and has no prop walk.
+		// (Applied at the centre of mass's height, like the rudder: no heel from it.)
+		const az = H && H.azimuth ? this.steer * 0.55 : 0;
+		const ca = Math.cos( az );
 		// Water Wars: most of the push acts through the centre of mass; the low, aft propeller line would
 		// otherwise lever the bow up harder with every engine upgrade
-		F.addScaledVector( fwd, thrust * 0.85 );
-		addForceAt( _f.copy( fwd ).multiplyScalar( thrust * 0.15 ), propW );
-		if ( thrust < 0 ) addForceAt( _f.copy( side ).multiplyScalar( - thrust * 0.08 ), propW );
+		F.addScaledVector( fwd, thrust * 0.85 * ca );
+		addForceAt( _f.copy( fwd ).multiplyScalar( thrust * 0.15 * ca ), propW );
+		if ( az ) addForceAt( _f.copy( side ).multiplyScalar( - thrust * Math.sin( az ) ), this.toWorld( _azp.set( 0, this.com.y, this.model.propeller.z ), _azp ) );
+		else if ( thrust < 0 ) addForceAt( _f.copy( side ).multiplyScalar( - thrust * 0.08 ), propW );
 
 		// ---- rudder: lifting surface in the propeller race (actuator-disc slipstream); the local
 		// flow angle at the stern (drift + yaw) reduces its angle of attack
 		// the rudder's side force is partly carried by the aft hull (flap effect), so it acts higher
 		// than the blade's centre: less heel kick when the wheel goes over
 		const rudW = this.toWorld( _rud.set( 0, this.com.y, this.model.rudder.z ), _rud ); // (1.16: no heel from the rudder either)
-		const race = Math.max( thrust, 0 ) * 2 / ( RHO * 0.14 ); // slipstream dynamic pressure term (m^2/s^2)
+		// (Water Tug: handling.disc, x the propeller's disc area: a bigger tug swings a bigger propeller, so her race
+		// runs no faster for her greater thrust)
+		const race = Math.max( thrust, 0 ) * 2 / ( RHO * 0.14 * ( H && H.disc || 1 ) ); // slipstream dynamic pressure term (m^2/s^2)
 		const Ur2 = u * Math.abs( u ) + 0.9 * race;
 		const Ur = Math.sqrt( Math.abs( Ur2 ) ) * Math.sign( Ur2 );
 		const vRud = vs + aLoc.y * ( this.model.rudder.z - this.com.z );

@@ -2167,7 +2167,7 @@ export class UI {
 					<section>
 						<h3>More (⋯)</h3>
 						${ row( t( 'Cooler' ), 'Cooler and fish log' ) }
-						${ row( t( 'Services' ), 'Harbour services<small>Pier or sea station: repair, upgrades, boats</small>' ) }
+						${ row( t( 'Services' ), 'Harbour services<small>Pier or sea station: jobs, repairs, the Shipyard, the Refit, your Career</small>' ) }
 						${ row( t( 'Trawl net' ), 'Trawl net out / in (at sea)' ) }
 						${ row( t( 'Stern rod' ), 'Grab a bent stern rod' ) }
 						${ row( t( 'Rod' ), 'Fishing rod<small>Take out / put away</small>' ) }
@@ -2206,7 +2206,7 @@ export class UI {
 						${ row( k( 'Q' ), 'Heave in<small>Hold. Slows under load, stalls past the winch’s pull</small>' ) }
 						${ row( k( 'Z' ), 'Pay out<small>Hold. Watch the strain bar: past its breaking load the line parts</small>' ) }
 						${ row( k( 'X' ), 'Right a capsized boat' ) }
-						${ row( k( 'U' ), 'Harbour services<small>Pier or sea station: repair, upgrades, boats</small>' ) }
+						${ row( k( 'U' ), 'Harbour services<small>Pier or sea station: jobs, repairs, the Shipyard, the Refit, your Career</small>' ) }
 						${ row( k( 'F' ), 'Free camera' ) }
 						${ row( k( 'T' ), 'Pause time' ) }
 						${ row( k( 'L' ), 'Flashlight' ) }

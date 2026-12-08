@@ -6,7 +6,7 @@ import { MarineFX } from '../../fx/MarineFX.js';
 import { ImpactSFX } from '../../audio/ImpactSFX.js';
 import { TugHUD } from './TugHUD.js';
 import { hullOutline, densify } from './HullContact.js';
-import { BOATS, berthX } from '../BoatCatalog.js';
+import { BOATS, berthX, tugHandling } from '../BoatCatalog.js';
 import { createBoatMesh, surfaceY, buildDeckMap, hullVolumeFor } from '../Boats.js';
 import { dangerZoneAt, buildDangerBuoys, HARBOUR, WORLD_RADIUS, harbourDistance } from '../DangerZones.js';
 import { STATIONS, SERVICE_RADIUS, safeZoneAt, stationNear, buildStations, buildDockKiosk, DOCK_KIOSK, buildDockFenders } from '../Harbours.js';
@@ -189,8 +189,8 @@ export class TugOps {
 		app.player.orbitDist = mesh ? Math.max( app.player.orbitDist, 13 * ( def.length || 8.2 ) / 8.2 ) : app.player.orbitDist;
 		if ( this._rudderBase === undefined ) this._rudderBase = app.boatCtl.rudderLift;
 		app.boatCtl.rudderLift = this._rudderBase * ( def.rudderMul || 1 );
-		// how she rides and handles (the superyacht is steadier in the waves and heavier to drive)
-		app.boatCtl.handling = def.handling || null;
+		// how she rides and handles (the superyacht is steadier in the waves; a bigger tug is heavier to drive)
+		app.boatCtl.handling = tugHandling( id );
 		app.boatCtl.visualLength = mesh && def.length ? def.length : 8.2; // (long hulls tilt and bob less)
 		// (the buoyancy spreads over the hull in use, so it rides the waves along its whole length)
 		app.boatCtl.setHull( mesh && def.length ? { length: def.length, beam: def.beam } : null );
