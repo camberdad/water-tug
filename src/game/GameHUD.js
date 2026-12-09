@@ -633,7 +633,8 @@ GameHUD.prototype.renderShop = function () {
 			const can = J.canTake( j );
 			const btn = can.ok ? `<button class="gm-btn" data-job="${ j.id }">Take · $${ j.pay.toLocaleString() }</button>` : `<button class="gm-btn" disabled title="${ can.why }">$${ j.pay.toLocaleString() }</button>`;
 			const why = can.ok ? '' : `<small class="gm-boat-stats"><b>${ can.why }</b></small>`;
-			return `<div class="gm-shop-row gm-boat-row"><span>${ KIND[ j.kind ] }: ${ j.title } <em class="gm-lvl">+${ j.rep } rep</em><small>${ j.blurb }</small><small class="gm-boat-stats">${ offerLine( j ) }</small>${ why }</span>${ btn }</div>`;
+			const first = j.first ? '<small class="gm-boat-stats"><b>A good first job:</b> a light barge, a short way. Nose your stern up to her bow or stern and press G</small>' : '';
+			return `<div class="gm-shop-row gm-boat-row"><span>${ KIND[ j.kind ] }: ${ j.title } <em class="gm-lvl">+${ j.rep } rep</em><small>${ j.blurb }</small>${ first }<small class="gm-boat-stats">${ offerLine( j ) }</small>${ why }</span>${ btn }</div>`;
 
 		} ).join( '' ) || '<div class="gm-empty">No work just now. Check back soon.</div>';
 		foot = `<span class="gm-sub">${ rankOf( c.rep ).title } · reputation <b>${ c.rep }</b> · your ${ ( BOATS[ s.boat ] || BOATS.lobster ).name } is rated tier ${ s.stats.tier } · knocks and lateness come off the pay, and losing a job costs a fee · new jobs in ${ Math.max( 1, Math.ceil( J.offersT / 60 ) ) } min</span>`;

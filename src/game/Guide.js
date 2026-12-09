@@ -1,12 +1,14 @@
 import { STAND } from './FishStand.js';
-import { CHANDLERY } from './Chandlery.js';
+import { DOCK_KIOSK } from './Harbours.js';
 
 // First-play guide:
-//  - an intro (3 cards) the first time the game starts, after the start overlay: the goal, the fishing
-//    controls, getting around and where Joe and Marta are (live direction and distance; their
-//    markers pulse on the minimap). Enter / Space / click: next, Esc: skip. Replay from the help (F1).
+//  - an intro (4 cards) the first time the game starts, after the start overlay: the goal, towing, the
+//    fishing on the side, and getting around: where your tug, the harbour office and Joe are (live
+//    direction and distance; their markers pulse on the minimap). Enter / Space / click: next, Esc: skip.
+//    Replay from the help (F1).
 //  - one-time tips the first time something happens (rod out, first nibble, fish on, first catch,
-//    full cooler, next to the boat, at Joe's, at Marta's), in a card above the minimap.
+//    full cooler, next to the boat, at Joe's, at Marta's; and the towing: a job taken, a bitt in reach,
+//    a line made fast, a hard strain, the tow in the zone, the first delivery), in a card above the minimap.
 // Seen state in localStorage ('watertug.guide'), wrapped in try/catch.
 //   const guide = new Guide( ui, game, minimap );  guide.update( dt );  guide.replay()
 
@@ -35,6 +37,8 @@ const CSS = /* css */`
 .gm-guide-where i { width: calc(12 * var(--tw-u)); height: calc(12 * var(--tw-u)); border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.8); }
 .gm-guide-where .is-joe i { background: var(--tw-sun); }
 .gm-guide-where .is-marta i { background: var(--tw-aqua); }
+.gm-guide-where .is-tug i { background: #f2efe6; }
+.gm-guide-where .is-office i { background: #ff9a5a; }
 .gm-guide-where span { flex: 1; }
 .gm-guide-where em { font-style: normal; font-family: var(--tw-mono); font-size: var(--tw-fs-sm); color: var(--tw-ink-2); white-space: nowrap; }
 .gm-guide-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--tw-3); margin-top: var(--tw-4); }
@@ -69,7 +73,7 @@ const CARDS = [
 	{
 		eyebrow: 'Welcome to Water Tug',
 		title: 'Your harbour, your tug',
-		body: `<p>You run a <b>tug</b> out of the island harbour. The <b>job board</b> at harbour services (<b>U</b> by the pier) has the work: barges to haul between the berths and the sea stations, boats <b>broken down</b> or aground out on the water, and freighters to bring in to the deepwater berth. Take a job, get a line on her and bring her in. Jobs well done raise your rank, and each rank opens a bigger tug at the <b>Shipyard</b>: bigger tugs, bigger jobs.</p>
+		body: `<p>You run a <b>tug</b> out of the island harbour. The <b>job board</b> at harbour services (<b>U</b> at the harbour office on the pier, or alongside it in your tug) has the work: barges to haul between the berths and the sea stations, boats <b>broken down</b> or aground out on the water, and freighters to bring in to the deepwater berth. Take a job, get a line on her and bring her in. Jobs well done raise your rank, and each rank opens a bigger tug at the <b>Shipyard</b>: bigger tugs, bigger jobs.</p>
 			<p>Towing is a heavy job: a loaded barge outweighs your tug many times over. It takes your whole pull to get her moving, and once she's moving she <b>keeps going</b> when you stop. Hit her and both hulls take the knock. Snatch the towline taut and it can <b>part</b>.</p>`,
 	},
 	{
@@ -85,7 +89,7 @@ const CARDS = [
 			${ row( k( 'U' ), '<b>Harbour services</b> alongside the pier, at the dock kiosk or at the sea stations: jobs, fuel and repairs, the Shipyard, your tug\'s Refit and your Career' ) }
 			${ row( k( 'Esc' ), '<b>Menu</b>: resume, settings, <b>return to the home dock</b> (not with a tow on) or exit to the title screen. Its <b>Audio</b> tab sets the volumes (M mutes)' ) }
 		</div>
-		<p style="margin:var(--tw-2) 0 0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">The sea gets rougher further out: three bands around the harbour marked by buoys, <b style="color:#e8d24a">Coastal Waters</b>, the <b style="color:#ff9a3a">Open Sea</b> and <b style="color:#ff4a3a">Deep Water</b>. On the minimap your job's vessel blinks yellow and her destination is green; deliver her inside the buoys, stopped (and lined up, at a berth). Knocks and lateness come off the pay. The old fishing gear is still aboard: the rod (R), stern rods (B), the trawl (N, not with a tow on) and diving (C).</p>`,
+		<p style="margin:var(--tw-2) 0 0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">The sea gets rougher further out: three bands around the harbour marked by buoys, <b style="color:#e8d24a">Coastal Waters</b>, the <b style="color:#ff9a3a">Open Sea</b> and <b style="color:#ff4a3a">Deep Water</b>. On the minimap your job's vessel blinks yellow and her destination is green. Bring her inside the buoys slow (and lined up, at a berth) and the dock hands take her lines. Knocks and lateness come off the pay. The old fishing gear is still aboard: the rod (R), stern rods (B), the trawl (N, not with a tow on) and diving (C).</p>`,
 	},
 	{
 		eyebrow: 'On the side',
@@ -101,17 +105,19 @@ const CARDS = [
 	},
 	{
 		eyebrow: 'Getting around',
-		title: 'Joe and Marta',
+		title: 'Your tug and the harbour office',
 		body: `<div class="gm-guide-list">
 			${ row( k( 'W', 'A', 'S', 'D' ), 'Move, mouse to look, <kbd>Shift</kbd> to run' ) }
-			${ row( k( 'E' ), 'Board the boat, take the helm, talk to Joe and Marta' ) }
+			${ row( k( 'U' ), 'At the <b>harbour office</b> on the pier (the orange <b>U</b> on the map), or alongside the pier in your tug: take a job' ) }
+			${ row( k( 'E' ), 'Board your tug, then <kbd>E</kbd> at the wheel to take the helm. Talk to Joe and Marta' ) }
 			${ row( k( 'F1' ), 'All controls, and this guide again' ) }
 		</div>
 		<div class="gm-guide-where">
-			<div class="is-joe"><i></i><span><b>Joe</b> · fish stand by the pier</span><em data-where="joe"></em></div>
-			<div class="is-marta"><i></i><span><b>Marta</b> · chandlery by the boathouse</span><em data-where="marta"></em></div>
+			<div class="is-office"><i></i><span><b>Harbour office</b> · the kiosk on the pier</span><em data-where="office"></em></div>
+			<div class="is-tug"><i></i><span><b>Your tug</b> · alongside the end of the pier</span><em data-where="tug"></em></div>
+			<div class="is-joe"><i></i><span><b>Joe</b> · buys fish, by the pier</span><em data-where="joe"></em></div>
 		</div>
-		<p style="margin:0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">Both are marked on the map in the lower right.</p>`,
+		<p style="margin:0;color:var(--tw-ink-3);font-size:var(--tw-fs-sm)">They are marked on the map in the lower right. Your first job is waiting on the board.</p>`,
 	},
 ];
 
@@ -121,10 +127,18 @@ const TIPS = {
 	fishOn: '<b>Hold the left mouse button</b> to reel. When the tension needle nears the <b>red</b>, let go until it settles, then reel again.',
 	caught: 'Into the cooler (<kbd>I</kbd>). Sell your catch to <b>Joe</b> at the fish stand by the pier: he is on the map.',
 	full: 'Your cooler is <b>full</b>. Sell to Joe, or buy a bigger hold from Marta at the chandlery.',
-	boat: 'Your tug. <kbd>E</kbd> to board, <kbd>E</kbd> again at the wheel to drive (<kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer). Then take a job at harbour services (<kbd>U</kbd> by the pier), follow the yellow marker to your tow and get a line on her (<kbd>G</kbd>).',
+	boat: 'Your tug. <kbd>E</kbd> to board, <kbd>E</kbd> again at the wheel to drive (<kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer). Take a job at harbour services: <kbd>U</kbd> aboard alongside the pier, or at the harbour office kiosk (the orange <b>U</b> on the map).',
+	job: 'Follow the <b>yellow marker</b> to her. Come in slowly, stern first, and bring your <b>tow post</b> (the yellow bollard aft) within 50 ft of her bow or stern.',
+	reach: 'A bitt is in reach: press <kbd>G</kbd> to make the towline fast. Too fast and she can\'t take a line: match her speed first.',
+	hitched: 'Made fast. Take up the slack <b>gently</b>: watch the <b>Towline</b> bar top right. <kbd>Q</kbd> heaves in, <kbd>Z</kbd> pays out. Now the <b>green marker</b>: where she goes.',
+	strain: 'Ease off! The towline is near its breaking load. Throttle back until the bar drops, or pay out (<kbd>Z</kbd>): a long line is springy.',
+	zone: 'She\'s in the buoys. Slow her down and line her up: under 1.6 kn the <b>dock hands take her lines</b>, then a few seconds still and she\'s delivered.',
+	delivered: 'Paid! New jobs wait at harbour services. Jobs raise your <b>reputation</b>: your rank opens bigger tugs at the <b>Shipyard</b> (<kbd>U</kbd>).',
 	joe: '<b>Joe</b> buys your fish. <kbd>E</kbd> to see what he will pay.',
 	marta: '<b>Marta</b> sells upgrades and diesel. <kbd>E</kbd> to see her stock.',
 };
+
+const URGENT_TIPS = new Set( [ 'reach', 'hitched', 'strain', 'zone' ] ); // the towing tips that can't wait their turn
 
 const h = ( tag, cls, html ) => {
 
@@ -253,8 +267,8 @@ export class Guide {
 		this.title.textContent = c.title;
 		this.body.innerHTML = c.body;
 		this.dots.forEach( ( d, j ) => d.classList.toggle( 'is-on', j === i ) );
-		this.nextBtn.textContent = i === CARDS.length - 1 ? 'Let\'s fish' : 'Next';
-		if ( this.minimap ) this.minimap.highlight( i === CARDS.length - 1 ? [ 'joe', 'marta' ] : [] );
+		this.nextBtn.textContent = i === CARDS.length - 1 ? 'To work' : 'Next';
+		if ( this.minimap ) this.minimap.highlight( i === CARDS.length - 1 ? [ 'office', 'boat' ] : [] );
 		this._whereT = 0;
 		if ( ! this.open ) {
 
@@ -295,10 +309,19 @@ export class Guide {
 	}
 
 	// ---- one-time tips
-	tip( id ) {
+	// urgent: to the front of the queue, cutting short a tip that isn't (the towline is about to part, say)
+	tip( id, urgent = false ) {
 
 		if ( this.seen[ id ] || this._queue.includes( id ) || this._current === id ) return;
-		this._queue.push( id );
+		if ( ! urgent ) {
+
+			this._queue.push( id );
+			return;
+
+		}
+
+		this._queue.unshift( id );
+		if ( this._current && ! this._urgent ) this._coachT = Math.min( this._coachT, 0 );
 
 	}
 
@@ -323,14 +346,15 @@ export class Guide {
 
 		if ( this.open ) {
 
-			// live direction and distance to Joe and Marta
+			// live direction and distance to the harbour office, your tug and Joe
 			this._whereT -= dt;
 			if ( this._whereT <= 0 && this.step === CARDS.length - 1 ) {
 
 				this._whereT = 0.25;
-				const x = p.position.x, z = p.position.z;
-				for ( const [ id, t ] of [ [ 'joe', STAND ], [ 'marta', CHANDLERY ] ] ) {
+				const x = p.position.x, z = p.position.z, bt = app.boatCtl && app.boatCtl.position;
+				for ( const [ id, t ] of [ [ 'office', DOCK_KIOSK ], [ 'tug', bt ], [ 'joe', STAND ] ] ) {
 
+					if ( ! t ) continue;
 					const el = this.body.querySelector( `[data-where="${ id }"]` );
 					if ( el ) el.textContent = `${ Math.round( Math.hypot( t.x - x, t.z - z ) * 3.28084 ) } ft ${ compassWord( x, z, t.x, t.z ) }`;
 
@@ -366,6 +390,19 @@ export class Guide {
 
 		}
 
+		// the towing, step by step through a first job (the ones that need doing now go first)
+		const J = g.jobs, T = g.towing, job = J && J.active, lines = T ? T.lines.length : 0;
+		if ( job && ! prev.job ) this.tip( 'job' );
+		if ( T && T.reachable && T.reachable.job && T.reachAt === 'stern' && ! lines ) this.tip( 'reach', true );
+		if ( lines && ! prev.lines ) this.tip( 'hitched', true );
+		if ( T && T.lines.some( ( L ) => L.tension > L.mbl * 0.7 ) ) this.tip( 'strain', true );
+		if ( job && job.check && job.check.inside ) this.tip( 'zone', true );
+		const fin = J && J.finished;
+		if ( fin && fin.ok && fin !== prev.finished ) this.tip( 'delivered' );
+		prev.job = !! job;
+		prev.lines = lines;
+		prev.finished = fin;
+
 		prev.equipped = rod.equipped;
 		prev.fight = !! g.fight;
 		prev.lastCatch = lc;
@@ -381,6 +418,7 @@ export class Guide {
 
 			const id = this._queue.shift();
 			this._current = id;
+			this._urgent = URGENT_TIPS.has( id );
 			this.seen[ id ] = true;
 			this._save();
 			this.coachText.innerHTML = TIPS[ id ];

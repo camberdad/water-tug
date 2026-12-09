@@ -623,7 +623,8 @@ export class Towing {
 			v._groundT = s + 0.8;
 			ops.sfx.play( v.pos, 'grind', Math.min( 1.2, gh / 2 ) );
 			ops.fx.dust( v.group.localToWorld( _w.set( 0, 0.2, v.def.length * 0.45 ) ), Math.min( 1, gh / 3 ) );
-			if ( gh > 1 ) v.damage( ( gh - 1 ) * v.def.dmgK * 1.5 );
+			// (only once she is on your line: a boat that drifts aground on her own is not your knock)
+			if ( gh > 1 && this.linesOn( v ).length ) v.damage( ( gh - 1 ) * v.def.dmgK * 1.5 );
 			if ( gh > 1 && this.linesOn( v ).length ) this.game.toast( `${ v.name } has touched bottom!`, 2000 );
 
 		}

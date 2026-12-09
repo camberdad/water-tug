@@ -436,7 +436,7 @@ export class Game {
 			if ( left <= 0 ) {
 
 				b.throttle = 0;
-				if ( ! this._fuelOut ) this.toast( 'Out of fuel · buy diesel at the chandlery by the boathouse', 4000 );
+				if ( ! this._fuelOut ) this.toast( 'Out of fuel · Esc: return to the home dock, then fill up at harbour services (U)', 4000 );
 				this._fuelOut = true;
 
 			}

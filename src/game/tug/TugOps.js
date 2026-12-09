@@ -424,9 +424,12 @@ export class TugOps {
 
 		const hud = this.game.hud;
 		const bc = this.app.boatCtl.position, d = WORLD.boatDock.position;
-		// alongside the pier in the boat, or on foot at the kiosk on the end of the main dock
-		const kiosk = p.mode === 'walk' && p.position.y > 1.6 && Math.hypot( p.position.x - DOCK_KIOSK.x, p.position.z - DOCK_KIOSK.z ) < 4.2;
-		this.atDock = ( aboard && Math.hypot( bc.x - d.x, bc.z - d.z ) < DOCK_RADIUS ) || kiosk;
+		// alongside the pier in the boat, or on foot at the kiosk on the end of the main dock, or on the pier beside
+		// your tug while she lies alongside
+		const tugIn = Math.hypot( bc.x - d.x, bc.z - d.z ) < DOCK_RADIUS, onPier = p.mode === 'walk' && p.position.y > 1.6;
+		const kiosk = onPier && Math.hypot( p.position.x - DOCK_KIOSK.x, p.position.z - DOCK_KIOSK.z ) < 4.2;
+		const byTug = onPier && tugIn && Math.hypot( p.position.x - bc.x, p.position.z - bc.z ) < 9;
+		this.atDock = ( aboard && tugIn ) || kiosk || byTug;
 		const st = aboard ? stationNear( bc.x, bc.z, SERVICE_RADIUS ) : null;
 		this.service = this.atDock ? this.dockVendor : st ? this.stationVendors.get( st.id ) : null;
 		const servicesOpen = hud && hud.standOpen && hud.vendor && hud.vendor.kind === 'dock';
@@ -442,6 +445,8 @@ export class TugOps {
 
 		// (at the helm this one is soft: a towline prompt goes over it, Towing.prompt)
 		if ( ! p.prompt || p.mode === 'boat' ) p.prompt = { key: 'U', text: ( this.atDock ? 'Harbour services' : this.service.name ) + ( p.mode === 'boat' ? '   ·   E  leave helm' : '' ), soft: p.mode === 'boat' };
+		// (on the pier beside her, "E  Board boat" keeps the key: U is named after it)
+		else if ( p.mode === 'walk' && p.prompt.key === 'E' && ! p.prompt.text.includes( 'U ' ) ) p.prompt = { ...p.prompt, text: `${ p.prompt.text }   ·   U  harbour services` };
 		if ( inp.hit( 'KeyU' ) && hud ) hud.openStand( this.service );
 
 	}

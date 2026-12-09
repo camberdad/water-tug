@@ -2,13 +2,13 @@ import { WORLD } from '../world/WorldLayout.js';
 import { STAND } from './FishStand.js';
 import { CHANDLERY } from './Chandlery.js';
 import { DANGER_TIERS, HARBOUR, WORLD_RADIUS } from './DangerZones.js';
-import { SAFE_ZONES } from './Harbours.js';
+import { SAFE_ZONES, DOCK_KIOSK } from './Harbours.js';
 
 // Minimap, lower right: the island baked once from the terrain data into a 2D canvas (depth-tinted
 // sea, reef and seagrass, sand, grass and forest by height, rock, paths, village pads, the pier,
 // hill shading and a coastline), shown in a round window that turns with the view (forward is up,
-// a small N on the rim). Markers: the player (centre arrow), Joe's fish stand, Marta's chandlery
-// and the boat; markers beyond the rim sit on it with an arrow. With the fish finder upgrade, a
+// a small N on the rim). Markers: the player (centre arrow), Joe's fish stand, Marta's chandlery,
+// the harbour office (U) and the boat; markers beyond the rim sit on it with an arrow. With the fish finder upgrade, a
 // couple of soft rings mark the richest water in view.
 //
 // Per frame it only writes a few CSS transforms. The bake runs in row chunks over the first frames.
@@ -39,6 +39,7 @@ const CSS = /* css */`
 .gm-mk.is-joe > i { background: var(--tw-sun); }
 .gm-mk.is-marta > i { background: var(--tw-aqua); }
 .gm-mk.is-boat > i { background: #f2efe6; }
+.gm-mk.is-office > i { background: #ff9a5a; }
 .gm-mk > b { position: absolute; left: 0; top: 0; width: 0; height: 0; border-left: calc(5 * var(--tw-u)) solid transparent; border-right: calc(5 * var(--tw-u)) solid transparent;
 	border-bottom: calc(7 * var(--tw-u)) solid rgba(255,255,255,0.9); margin: calc(-19 * var(--tw-u)) 0 0 calc(-5 * var(--tw-u)); transform-origin: calc(5 * var(--tw-u)) calc(19 * var(--tw-u)); display: none; }
 .gm-mk.is-edge > b { display: block; }
@@ -128,6 +129,8 @@ export class Minimap {
 		this.markers = [
 			{ id: 'joe', ...mk( 'joe', ICON.fish ), pos: () => ( { x: STAND.x, z: STAND.z } ) },
 			{ id: 'marta', ...mk( 'marta', ICON.anchor ), pos: () => ( { x: CHANDLERY.x, z: CHANDLERY.z } ) },
+			// (Water Tug) the harbour office's kiosk on the pier: the job board on foot, marked with its key
+			{ id: 'office', ...mk( 'office', 'U' ), pos: () => ( { x: DOCK_KIOSK.x, z: DOCK_KIOSK.z } ) },
 			{ id: 'boat', ...mk( 'boat', ICON.boat ), pos: () => {
 
 				const b = game.app.boatCtl;

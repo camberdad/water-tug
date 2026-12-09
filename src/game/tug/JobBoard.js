@@ -2,7 +2,7 @@ import { Mesh, Vector3 } from '../../engine/index.js';
 import { prepare, mergePrepared, box, cylinder, sphere, mat4 } from '../../world/boat/GeoKit.js';
 import { createPropMaterial } from '../GameMaterials.js';
 import * as U from '../Units.js';
-import { DOCK_ZONES, HOLD_S, KIND_NAMES, OUT_THERE, dolphinsOf, zoneCheck, jobPay, jobRep, makeOffers, rng, toZone, failCost } from './Jobs.js';
+import { DOCK_ZONES, HOLD_S, CATCH_SPEED, KIND_NAMES, OUT_THERE, dolphinsOf, zoneCheck, jobPay, jobRep, makeOffers, rng, toZone, failCost, groundAt, lanesInto } from './Jobs.js';
 import { VESSEL_TYPES } from './VesselTypes.js';
 import { tierName } from '../BoatCatalog.js';
 import { rankOf, tugsOpenedAt, refitsOpenedAt } from './Career.js';
@@ -109,7 +109,11 @@ export class JobBoard {
 	refreshOffers() {
 
 		this._tier = this.game.state.stats.tier;
-		this.offers = makeOffers( rng( this._seed ++ ), { tier: this._tier } );
+		const c = this.game.state.career;
+		this.offers = makeOffers( rng( this._seed ++ ), { tier: this._tier, first: ! c.jobs && ! c.failed } );
+		// a boat aground is put on a real shoal now, so the board says what you will find (no shoal near her: she
+		// is adrift, and paid as that)
+		for ( const job of this.offers ) if ( job.start.aground ) groundAt( job, this.shoalNear( job.start.x, job.start.z, VESSEL_TYPES[ job.type ] ) );
 		this.offersT = OFFER_REFRESH_S;
 
 	}
@@ -133,7 +137,7 @@ export class JobBoard {
 		const st = job.start;
 		const v = towing.spawn( job.type, { x: st.x, z: st.z, yaw: st.yaw, state: st.state } );
 		v.job = job;
-		if ( st.aground ) this.strand( v );
+		if ( st.aground ) this.strand( v, st.shoal ? { x: st.x, z: st.z, yaw: st.yaw } : null );
 		if ( st.leakS ) v.leak = 1 / st.leakS;
 		job.vessel = v;
 		job.phase = 'pickup';
@@ -161,31 +165,40 @@ export class JobBoard {
 
 	// ---------------------------------------------------------------- the job's vessel
 
-	// move a rescue that should be aground onto the nearest shoal: the shallowest water she still floats on a
-	// little of, along the shortest of 16 bearings (left adrift if there is none within reach)
-	strand( v ) {
+	// the nearest shoal to (x, z) for a hull of type def: the shallowest water she still floats on a little of,
+	// along the shortest of 16 bearings, heading in more or less bow first ({ x, z, yaw }; null: none within reach)
+	shoalNear( x0, z0, def ) {
 
-		const T = this.app.terrainData, b = v.body, def = v.def;
-		if ( ! T ) return;
+		const T = this.app.terrainData;
+		if ( ! T ) return null;
 		let best = null;
 		for ( let k = 0; k < 16; k ++ ) {
 
 			const a = k / 16 * Math.PI * 2, dx = Math.cos( a ), dz = Math.sin( a );
 			for ( let r = 0; r < 420; r += 3 ) {
 
-				const x = b.x + dx * r, z = b.z + dz * r, d = - T.heightAt( x, z );
+				const x = x0 + dx * r, z = z0 + dz * r, d = - T.heightAt( x, z );
 				if ( d > def.draft * 0.85 ) continue;
-				if ( d > def.draft * 0.45 && ( ! best || r < best.r ) ) best = { x, z, r, a };
+				if ( d > def.draft * 0.45 && ( ! best || r < best.r ) ) best = { x, z, r, yaw: Math.atan2( dx, dz ) + ( Math.random() - 0.5 ) * 1.2 };
 				break;
 
 			}
 
 		}
 
+		return best && { x: best.x, z: best.z, yaw: best.yaw };
+
+	}
+
+	// put a rescue that should be aground on her shoal (the one the board found for her, else the nearest)
+	strand( v, spot = null ) {
+
+		const b = v.body;
+		const best = spot || this.shoalNear( b.x, b.z, v.def );
 		if ( ! best ) return;
 		b.x = best.x;
 		b.z = best.z;
-		b.yaw = best.a + ( Math.random() - 0.5 ) * 1.2; // run in more or less bow first
+		b.yaw = best.yaw;
 		b.moor = null;
 		v.pos.set( b.x, 0, b.z );
 		v.home.x = b.x;
@@ -281,6 +294,27 @@ export class JobBoard {
 
 	}
 
+	// in the zone, lined up and slow: the dock hands take her lines (the anchorage: she lets go her anchor) and the
+	// moorings stop her where she lies. Dragged out of the zone, she is let go again
+	catchLines( job, zone, c ) {
+
+		const v = job.vessel, b = v.body;
+		// (a line made fast again casts her moorings off: Towing.hitch)
+		if ( ! b.moor && c.catchable && ! b.sinking && ! ( b.ground > 0.15 ) ) {
+
+			if ( ! job.caught ) this.game.toast( zone.kind === 'anchorage' ? `${ v.name } lets go her anchor · hold her steady` : `The dock hands have ${ v.name }'s lines · hold her steady`, 2600 );
+			job.caught = true;
+			b.moor = { x: b.x, z: b.z, yaw: b.yaw };
+
+		} else if ( job.caught && b.moor && ! c.inside ) {
+
+			job.caught = false;
+			if ( ! b.sinking ) b.moor = null;
+
+		}
+
+	}
+
 	distTo( p ) {
 
 		const b = this.app.boatCtl.position;
@@ -323,8 +357,10 @@ export class JobBoard {
 			const v = job.vessel;
 			if ( job.phase !== 'pickup' ) {
 
-				const c = zoneCheck( DOCK_ZONES[ job.zone ], v.body, v.def );
+				const zone = DOCK_ZONES[ job.zone ];
+				const c = zoneCheck( zone, v.body, v.def );
 				job.check = c;
+				this.catchLines( job, zone, c );
 				job.holdT = c.ok ? job.holdT + dt : 0;
 				if ( job.holdT >= HOLD_S ) this.complete();
 
@@ -494,8 +530,8 @@ export class JobBoard {
 		const lines = this.game.towing.linesOn( v ).length;
 		if ( job.phase === 'pickup' ) {
 
-			const d = farText( this.distTo( v.pos ) );
-			todo = OUT_THERE.has( job.kind ) ? `Find her (yellow marker) · ${ d }` : `Pick her up at ${ job.fromName } · ${ d }`;
+			const g = this.guide( job ), d = farText( g ? g.d : this.distTo( v.pos ) );
+			todo = OUT_THERE.has( job.kind ) ? `Find her (yellow marker) · ${ d }` : `Pick her up at ${ job.fromName } · ${ d }${ g && g.via ? ' by sea' : '' }`;
 			if ( v.state === 'aground' ) hint = 'Aground: pull her off gently, she tears open on a snatch';
 			else if ( v.leak > 0 ) hint = `Leaking: ${ Math.round( v.integrity * 100 ) }% afloat`;
 			else if ( job.kind === 'pilot' ) hint = 'A heavy ship: two lines (G at her side with your bow) to push and pull';
@@ -504,11 +540,13 @@ export class JobBoard {
 		} else {
 
 			const c = job.check || { inside: false };
-			const d = Math.hypot( v.body.x - zone.x, v.body.z - zone.z );
-			todo = c.inside ? `In ${ zone.name }` : `Bring her to ${ zone.name } · ${ farText( d ) }`;
+			const g = this.guide( job ), d = g ? g.d : Math.hypot( v.body.x - zone.x, v.body.z - zone.z );
+			const held = job.caught && v.body.moor;
+			todo = c.inside ? `In ${ zone.name }` : `Bring her to ${ zone.name } · ${ farText( d ) }${ g && g.via ? ' by sea' : '' }`;
 			if ( c.inside && ! c.aligned ) hint = 'Line her up with the berth';
-			else if ( c.inside && ! c.still ) hint = 'Stop her there';
-			else if ( c.ok ) hint = 'Hold her still…';
+			else if ( c.ok ) hint = held ? ( zone.kind === 'anchorage' ? 'Anchored · steady…' : 'Lines ashore · steady…' ) : 'Hold her still…';
+			else if ( held ) hint = zone.kind === 'anchorage' ? 'Her anchor is down · let her settle' : 'The dock hands have her lines · let her settle';
+			else if ( c.inside ) hint = `Slow her to under ${ U.kn( CATCH_SPEED ) }: ${ zone.kind === 'anchorage' ? 'she lets go her anchor' : 'the dock hands take her lines' }`;
 			else if ( ! lines ) hint = v.state === 'aground' ? 'Aground!' : 'No line on her';
 			else if ( v.leak > 0 ) hint = `Leaking: ${ Math.round( v.integrity * 100 ) }% afloat`;
 			else if ( v.state === 'aground' ) hint = 'Aground: ease her off';
@@ -527,30 +565,85 @@ export class JobBoard {
 
 	}
 
-	// a marker over the target (the vessel to pick up, then the destination), at the screen's edge when off it
+	// clear water all along the straight line from a to b (the ends aside: a berth can lie in the shallows)
+	clearWater( a, b ) {
+
+		const T = this.app.terrainData;
+		if ( ! T ) return true;
+		const n = Math.ceil( Math.hypot( b.x - a.x, b.z - a.z ) / 10 );
+		for ( let k = 1; k < n; k ++ ) if ( - T.heightAt( a.x + ( b.x - a.x ) * k / n, a.z + ( b.z - a.z ) * k / n ) < 2.5 ) return false;
+		return true;
+
+	}
+
+	// the way by water from p to a dock zone: { x, z, d, via }, the next point to make for (the zone itself when the
+	// straight line to it is clear water, else the best turning point in clear sight of the sea lanes into it,
+	// Jobs.lanesInto) and the distance left by water. Worked out again twice a second or after 15 m
+	wayTo( p, zoneId ) {
+
+		const w = this._way;
+		if ( w && w.zoneId === zoneId && this.time - w.t < 0.5 && Math.hypot( p.x - w.px, p.z - w.pz ) < 15 ) return w;
+		const Z = DOCK_ZONES[ zoneId ];
+		let best = { x: Z.x, z: Z.z, d: Math.hypot( Z.x - p.x, Z.z - p.z ), via: false };
+		if ( ! this.clearWater( p, Z ) ) {
+
+			for ( const c of lanesInto( zoneId ) ) {
+
+				const d = Math.hypot( c.x - p.x, c.z - p.z ) + c.rest;
+				if ( ( ! best.via || d < best.d ) && this.clearWater( p, c ) ) best = { x: c.x, z: c.z, d, via: true };
+
+			}
+
+		}
+
+		this._way = { ...best, zoneId, t: this.time, px: p.x, pz: p.z };
+		return this._way;
+
+	}
+
+	// where the job card and the marker send you: { x, z, d, via, label, zone } (null: nowhere just now). Picking up a
+	// barge or a ship at her berth, and towing her to a zone, it goes by sea round the island
+	guide( job ) {
+
+		const v = job.vessel;
+		if ( job.phase === 'pickup' ) {
+
+			const tug = this.app.boatCtl.position;
+			const from = job.from && DOCK_ZONES[ job.from ];
+			if ( from && Math.hypot( v.pos.x - from.x, v.pos.z - from.z ) < 40 ) {
+
+				const w = this.wayTo( tug, job.from );
+				if ( w.via ) return { ...w, label: `${ v.name } · by sea`, zone: false };
+
+			}
+
+			return { x: v.pos.x, z: v.pos.z, d: this.distTo( v.pos ), via: false, label: v.name, zone: false };
+
+		}
+
+		const c = job.check;
+		if ( c && c.inside ) return null;
+		const z = DOCK_ZONES[ job.zone ], w = this.wayTo( v.body, job.zone );
+		return { ...w, label: w.via ? `${ z.label } · by sea` : z.label, zone: true };
+
+	}
+
+	// a marker over the target (the vessel to pick up, then the destination, or the next turning point on the way
+	// there by sea), at the screen's edge when off it
 	updateWaypoint() {
 
 		if ( ! this.wp ) return;
 		const job = this.active, cam = this.app.camera;
-		let target = null, zone = false, label = '';
+		let target = null, zone = false, label = '', way = null;
 		if ( job ) {
 
-			if ( job.phase === 'pickup' ) {
+			way = this.guide( job );
+			if ( way ) {
 
-				target = _v.set( job.vessel.pos.x, job.vessel.group.position.y + job.vessel.labelY + 2.5, job.vessel.pos.z );
-				label = job.vessel.name;
-
-			} else {
-
-				const z = DOCK_ZONES[ job.zone ];
-				const c = job.check;
-				if ( ! ( c && c.inside ) ) {
-
-					target = _v.set( z.x, 4, z.z );
-					zone = true;
-					label = z.label;
-
-				}
+				const v = job.vessel, onHer = job.phase === 'pickup' && ! way.via;
+				target = _v.set( way.x, onHer ? v.group.position.y + v.labelY + 2.5 : 4, way.z );
+				zone = way.zone;
+				label = way.label;
 
 			}
 
@@ -562,8 +655,7 @@ export class JobBoard {
 		if ( ! show ) return;
 		this.wp.classList.toggle( 'is-zone', zone );
 		const hud = this.wp.parentElement, W = hud.clientWidth || innerWidth, H = hud.clientHeight || innerHeight;
-		const d = this.distTo( target );
-		this.set( this.el.wpText, 'w', `${ label } · ${ farText( d ) }` );
+		this.set( this.el.wpText, 'w', `${ label } · ${ farText( way.d ) }` );
 		// the target in the camera's frame
 		cam.updateMatrixWorld();
 		const e = cam.matrixWorld.elements;
@@ -600,7 +692,26 @@ export class JobBoard {
 		}
 
 		this.wp.classList.toggle( 'is-edge', edge );
-		this.wp.style.transform = `translate(${ ( ( sx * 0.5 + 0.5 ) * W ).toFixed( 1 ) }px, ${ ( ( - sy * 0.5 + 0.5 ) * H ).toFixed( 1 ) }px)`;
+		const px = ( sx * 0.5 + 0.5 ) * W, py = ( - sy * 0.5 + 0.5 ) * H;
+		this.wp.style.transform = `translate(${ px.toFixed( 1 ) }px, ${ py.toFixed( 1 ) }px)`;
+		// the label stays on the screen: centred under the marker, slid in from an edge (its width read twice a
+		// second, not every frame: a read forces a layout)
+		this._lwT = ( this._lwT || 0 ) - 1;
+		if ( this._lwT <= 0 || ! this._lw ) {
+
+			this._lwT = 30;
+			this._lw = this.el.wpText.offsetWidth || 120;
+
+		}
+
+		const m = 8, lw = this._lw, shift = Math.max( m - px, Math.min( W - m - px - lw, - lw / 2 ) );
+		const tf = `translateX(${ shift.toFixed( 0 ) }px)`;
+		if ( this._lwTf !== tf ) {
+
+			this._lwTf = tf;
+			this.el.wpText.style.transform = tf;
+
+		}
 
 	}
 

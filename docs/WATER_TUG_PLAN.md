@@ -12,6 +12,7 @@ The work runs in three phases. Each one ships playable, with `npm test` green.
 | 2 | Jobs (barge hauling, rescue and salvage, harbour piloting), dock zones, waypoints on the minimap, collision penalties | **done** |
 | 3 | Career: the money and reputation loop, the shipyard, four tug tiers, upgrades | **done** |
 | 3.1 | The economy pass: pay by the clean minute and the grade, dearer fuel, failure fees, long hauls, ranks for 16 hours, cheaper fish | **done** |
+| 3.2 | The playtest pass: dock hands at the berths, a board with work for every tug and a first job, honest grounded rescues, the way by sea round the island, the first-job guide | **done** |
 
 ---
 
@@ -413,3 +414,27 @@ hold about a twelfth of the cash (tier 3: $5,000 to $12,000).
 the best; tow speeds; fuel about a tenth of the pay at the job's grade; the outer stations and long hauls; failure
 costs and the fee taking only what money there is; the flat tow-in fee; the rank-gated refits and `refitLock`;
 `carryRep` and an old save migrated once; fish and chest prices.
+
+## 6. Phase 3.2: the playtest pass (done)
+
+A new captain's first job, played in the browser, turned up the problems below. Each is fixed, with tests.
+
+### What was wrong, and the fix
+
+| Found in play | Fix |
+|---|---|
+| In an ordinary breeze a launch drifts at about 0.9 m/s, and "stopped" was under 0.35 m/s: delivering meant holding her against the wind with the tug, with one line | **Dock hands.** Inside the zone, lined up and under `CATCH_SPEED` (0.8 m/s, about 1.6 kn), they take her lines (the anchorage: she lets go her anchor). `JobBoard.catchLines` moors her where she lies, the moorings stop her, and the 4-second hold runs. Dragged out of the zone, she is let go. The job card says what is wanted at each step |
+| A Deckhand's board had one job a skiff could take, one of each kind, new ones every 5 minutes | `makeOffers` keeps one of each kind (the bigger work shows, locked) and adds hauls and rescues the tug may take until there are `MIN_DOABLE` (3), listed first. A new captain's board opens with the shortest of three deck-barge hauls, marked as a good first job |
+| "Salvage a grounded boat" out on the Open Sea or in the Deep Water was never aground (no shoal out there: 0 in 92), and paid 1.2 times for it; in the Coastal Waters 1 in 5 missed too | Aground only in the Coastal Waters. When the board is made, `JobBoard.shoalNear` finds her shoal; `groundAt` (`Jobs.js`) puts her on it, her distance and pay from there, or makes her a boat adrift, paid as one |
+| A boat that drifted aground on her own took dents, and they came off the pay before you reached her | Running aground dents her only once she is on your line (`Towing.knocks`) |
+| Five of the ten inner haul routes cross the island (the barge berth to Eastwind runs over a headland 30 m high), but the pay and the clock went by the straight line, and the marker pointed across the land | **The way by sea.** `tools/routes/sea-routes.mjs` finds the shortest way between every two dock zones over water at least 4 m deep, on the real terrain, and writes `SEA_ROUTES` (the distances) and `SEA_LANES` (the turning points where the straight line runs aground) into `Jobs.js`. `seaDist` gives hauls and piloting their length (and the run out to the berth); the barge berth to Eastwind is 800 m, not 406. `JobBoard.wayTo` sends the marker and the job card to the best turning point in clear water, "by sea", until the zone itself is in clear sight |
+| The intro ended on Joe and Marta, the fishing; on foot, U worked only within 4 m of a kiosk no map showed, while the tips said "U by the pier" | The last intro card is the tug and the harbour office, with live distances; the office is the orange U on the minimap; U also works on the pier beside your tug while she lies alongside. One-time tips walk a first job through: a job taken, a bitt in reach, a line made fast, a hard strain, the tow in the zone, the first delivery (the ones that need doing now go first) |
+| The edge marker's label was cut off at the screen's edge; in a narrow window the long helm prompt ran under the gauges; out of fuel sent you to the chandlery | The label slides in from the edge; under 1,280 px wide the prompt rides above the gauges; out of fuel: return to the home dock (Esc) and fill up at harbour services |
+
+### Tests
+
+`test/game-logic.mjs`: the catch (slow, lined up and all inside; not too fast, across the berth or half out); the
+board at every tier (three it may take, every kind, listed first, at most seven) and a new captain's first job;
+aground only in the Coastal Waters and `groundAt` both ways; a sea route between every two zones, never shorter than
+the straight line; the barge berth to Eastwind round the island; every haul as long as its way by water; the lanes'
+turning points and legs in open water; `lanesInto`.

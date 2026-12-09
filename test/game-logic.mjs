@@ -17,7 +17,7 @@ import { Vector3, Group } from '../src/engine/index.js';
 import { hullOutline, placeOutline, hullContact } from '../src/game/tug/HullContact.js';
 import { Hull2D, TowlineModel, lineSag, contact } from '../src/game/tug/TowPhysics.js';
 import { VESSEL_TYPES, VESSEL_IDS, TOWLINE } from '../src/game/tug/VesselTypes.js';
-import { DOCK_ZONES, HAUL_BERTHS, LONG_BERTHS, FAR_BERTHS, dolphinsOf, zoneCheck, alignError, jobPay, jobRep, makeOffers, makeJob, rng as jobRng, STILL_SPEED, JOB_KINDS, SALVAGE_BAND, RESCUE_BANDS, GRADE_RATE, failCost, jobTime, towSpeed } from '../src/game/tug/Jobs.js';
+import { DOCK_ZONES, HAUL_BERTHS, LONG_BERTHS, FAR_BERTHS, dolphinsOf, zoneCheck, alignError, jobPay, jobRep, makeOffers, makeJob, rng as jobRng, STILL_SPEED, CATCH_SPEED, MIN_DOABLE, groundAt, seaDist, lanesInto, SEA_ROUTES, SEA_LANES, JOB_KINDS, SALVAGE_BAND, RESCUE_BANDS, GRADE_RATE, failCost, jobTime, towSpeed } from '../src/game/tug/Jobs.js';
 import { HARBOUR } from '../src/game/DangerZones.js';
 import { weatherAt, spellKind, WEATHER, WEATHER_KEYS, SPELL_S, spectrumChanged, SharedWeather } from '../src/game/Weather.js';
 import { Leaderboard, sanitize, oneRunPerPlayer, snapshotOf, LEADERBOARD_CONFIG, rowId } from '../src/game/HighScores.js';
@@ -1422,6 +1422,10 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	ok( ! zoneCheck( Z, hull( { vx: STILL_SPEED * 1.5 } ), def ).ok && zoneCheck( Z, hull( { vx: STILL_SPEED * 1.5 } ), def ).inside, 'still moving: not yet' );
 	ok( ! zoneCheck( Z, hull( { yaw: Z.yaw + 1.2 } ), def ).aligned, 'across the berth: not lined up' );
 	ok( ! zoneCheck( Z, hull( { z: Z.z + Z.hl - 2 } ), def ).inside && zoneCheck( DOCK_ZONES.anchorage, { x: DOCK_ZONES.anchorage.x + 25, z: DOCK_ZONES.anchorage.z, yaw: 1, vx: 0, vz: 0, r: 0 }, VESSEL_TYPES.freighter ).ok, 'half of her out of a berth: not inside; at the anchorage her middle is enough, any heading' );
+	// the dock hands: in the berth, lined up and slow, they take her lines (the moorings then stop her)
+	const slow = hull( { vx: CATCH_SPEED * 0.9 } ), fast = hull( { vx: CATCH_SPEED * 1.2 } );
+	ok( zoneCheck( Z, slow, def ).catchable && ! zoneCheck( Z, slow, def ).ok && ! zoneCheck( Z, fast, def ).catchable && ! zoneCheck( Z, hull( { vx: 0.2, yaw: Z.yaw + 1.2 } ), def ).catchable && ! zoneCheck( Z, hull( { vx: 0.2, z: Z.z + Z.hl - 2 } ), def ).catchable, 'slow, lined up and all inside: the dock hands take her lines (too fast, across the berth or half out: not)' );
+	ok( CATCH_SPEED > STILL_SPEED * 2 && CATCH_SPEED < 1, 'they take her at under about 1.6 knots, well above "stopped"' );
 	ok( Math.abs( alignError( 0.1, Math.PI ) - 0.1 ) < 1e-9 && Math.abs( alignError( - 3, 3 ) - ( 2 * Math.PI - 6 ) ) < 1e-9, 'heading error either way round' );
 
 	// the pay: knocks and lateness come off it; reputation never below one for a delivery
@@ -1430,9 +1434,78 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	ok( jobPay( job, { knocks: 0.1, lateS: 120 } ) === 4500 && jobPay( job, { knocks: 0.5 } ) === 0, 'they stack; a wreck delivered pays nothing' );
 	ok( jobRep( job ) === 4 && jobRep( job, { knocks: 0.3, lateS: 90 } ) === 1 && jobRep( { rep: 2 }, { knocks: 0.3 } ) === 1, 'reputation: less for a battered or late tow, never under 1 for a delivery' );
 
-	// the board: one of each kind, the same for the same seed
+	// the board: one of each kind and enough work she may take, listed first, the same for the same seed
 	const a = makeOffers( jobRng( 7 ) ), b = makeOffers( jobRng( 7 ) );
-	ok( a.map( ( j ) => j.kind ).join() === 'haul,rescue,pilot,salvage' && JSON.stringify( a.map( ( j ) => [ j.type, j.zone, j.pay ] ) ) === JSON.stringify( b.map( ( j ) => [ j.type, j.zone, j.pay ] ) ), 'four offers, one of each kind, rebuilt the same from a seed' );
+	ok( JOB_KINDS.every( ( k ) => a.some( ( j ) => j.kind === k ) ) && JSON.stringify( a.map( ( j ) => [ j.type, j.zone, j.pay ] ) ) === JSON.stringify( b.map( ( j ) => [ j.type, j.zone, j.pay ] ) ), 'every kind of job on the board, rebuilt the same from a seed' );
+	let enough = true, sorted = true, small = true;
+	for ( let tier = 1; tier <= 4; tier ++ ) for ( let seed = 1; seed <= 200; seed ++ ) {
+
+		const board = makeOffers( jobRng( seed * 13 + tier ), { tier } ), can = board.map( ( j ) => j.minTier <= tier );
+		enough = enough && can.filter( Boolean ).length >= MIN_DOABLE && JOB_KINDS.every( ( k ) => board.some( ( j ) => j.kind === k ) );
+		sorted = sorted && ( can.indexOf( false ) === - 1 || can.lastIndexOf( true ) < can.indexOf( false ) );
+		small = small && board.length <= 7;
+
+	}
+
+	ok( enough && MIN_DOABLE === 3, 'at every tier the board has at least three jobs she may take, and one of every kind' );
+	ok( sorted && small, 'the work she may take is listed first, the bigger work after it; never more than seven offers' );
+	let firstOk = true;
+	for ( let seed = 1; seed <= 100; seed ++ ) {
+
+		const board = makeOffers( jobRng( seed ), { tier: 1, first: true } ), f = board[ 0 ];
+		firstOk = firstOk && f.first && f.kind === 'haul' && f.type === 'flat' && f.minTier === 1 && board.filter( ( j ) => j.first ).length === 1 && board.filter( ( j ) => j.minTier === 1 ).length >= MIN_DOABLE;
+
+	}
+
+	ok( firstOk && ! makeOffers( jobRng( 5 ), { tier: 1 } ).some( ( j ) => j.first ), 'a new captain: the board opens with a deck-barge haul marked as a first job (and only then)' );
+	// a boat aground: only in the Coastal Waters, and on a shoal the game found (else she is adrift, and paid as that)
+	let groundOk = true, ag = null;
+	for ( let seed = 1; seed <= 400; seed ++ ) {
+
+		const j = makeJob( 'rescue', jobRng( seed ), { tier: 3 } );
+		groundOk = groundOk && ( ! j.start.aground || j.minTier === 1 );
+		if ( j.start.aground && ! ag ) ag = j;
+
+	}
+
+	const onShoal = groundAt( JSON.parse( JSON.stringify( ag ) ), { x: ag.start.x + 30, z: ag.start.z, yaw: 1 } ), noShoal = groundAt( JSON.parse( JSON.stringify( ag ) ), null );
+	ok( groundOk && ag, 'a boat aground only in the Coastal Waters (further out there is no shoal for her)' );
+	ok( onShoal.start.shoal && onShoal.start.x === ag.start.x + 30 && Math.abs( onShoal.dist - Math.hypot( onShoal.start.x - DOCK_ZONES.pier.x, onShoal.start.z - DOCK_ZONES.pier.z ) ) < 1e-6 && onShoal.title === ag.title, 'on her shoal: moved there, her distance from it' );
+	ok( ! noShoal.start.aground && noShoal.trouble === 'adrift' && noShoal.title === 'Rescue a boat adrift' && noShoal.pay < ag.pay, 'no shoal near her: a boat adrift, paid as one' );
+	// the way by water: hauls are paid and timed by the way round the island, not the straight line across it
+	const straight = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
+	const routeKeys = Object.keys( SEA_ROUTES );
+	ok( routeKeys.length === Object.keys( DOCK_ZONES ).length * ( Object.keys( DOCK_ZONES ).length - 1 ) / 2 && routeKeys.every( ( k ) => {
+
+		const [ a, b ] = k.split( '>' ).map( ( id ) => DOCK_ZONES[ id ] );
+		return a && b && SEA_ROUTES[ k ] >= straight( a, b ) - 5 && SEA_ROUTES[ k ] < straight( a, b ) * 2.5;
+
+	} ), 'a sea route between every two dock zones, never shorter than the straight line' );
+	const BE = seaDist( DOCK_ZONES.barges, DOCK_ZONES.east );
+	ok( BE === seaDist( DOCK_ZONES.east, DOCK_ZONES.barges ) && BE > straight( DOCK_ZONES.barges, DOCK_ZONES.east ) * 1.6 && seaDist( DOCK_ZONES.pier, DOCK_ZONES.pier ) === 0, 'the barge berth to Eastwind goes round the island: well over half as far again as the straight line, either way' );
+	let haulSea = true;
+	for ( let seed = 1; seed <= 200; seed ++ ) {
+
+		const j = makeJob( 'haul', jobRng( seed ), { tier: 4 } );
+		haulSea = haulSea && j.dist === seaDist( DOCK_ZONES[ j.from ], DOCK_ZONES[ j.zone ] );
+
+	}
+
+	ok( haulSea, 'every haul is as long as its way by water' );
+	let laneWet = true, laneLegs = true;
+	const wet = ( x, z, need ) => - T.heightAt( x, z ) >= need;
+	for ( const [ k, pts ] of Object.entries( SEA_LANES ) ) {
+
+		const [ a, b ] = k.split( '>' ).map( ( id ) => DOCK_ZONES[ id ] );
+		const all = [ a, ...pts.map( ( [ x, z ] ) => ( { x, z } ) ), b ];
+		laneWet = laneWet && pts.every( ( [ x, z ] ) => wet( x, z, 3 ) );
+		for ( let i = 1; i < all.length - 2; i ++ ) for ( let s = 0; s <= 20; s ++ ) laneLegs = laneLegs && wet( all[ i ].x + ( all[ i + 1 ].x - all[ i ].x ) * s / 20, all[ i ].z + ( all[ i + 1 ].z - all[ i ].z ) * s / 20, 2.5 );
+
+	}
+
+	const into = lanesInto( 'east' );
+	ok( laneWet && laneLegs && Object.keys( SEA_LANES ).includes( 'barges>east' ), 'the turning points of the ways round lie in open water, and so do the legs between them' );
+	ok( into.length > 0 && into.every( ( c ) => c.rest >= straight( c, DOCK_ZONES.east ) - 1e-6 ) && lanesInto( 'east' ) === into, 'the lanes into a zone: each turning point knows how far it is from there by its lane' );
 	let good = true;
 	for ( let seed = 1; seed <= 300; seed ++ ) {
 

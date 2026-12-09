@@ -26,9 +26,11 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   the open sea with other Water Tug players (peer-to-peer through public Nostr relays and WebRTC: no game
   server, and its own room, apart from Water Wars).
 - **Take the helm.** Board your boat at the pier and press `E` at the wheel. `W A S D` for throttle and rudder.
-- **Take a job.** Press `U` at harbour services (alongside the pier, at the dock kiosk or at any sea station):
-  the **Jobs** tab has four offers, one of each kind, with new ones every 5 minutes and after each job. Each job
-  is rated for a tug: an offer your tug is too small for says which one it needs.
+- **Take a job.** Press `U` at harbour services (aboard alongside the pier or at any sea station, or on foot at the
+  harbour office kiosk on the pier, the orange **U** on the minimap, or beside your tug):
+  the **Jobs** tab has one offer of each kind and at least three your tug can do (those first), with new ones every
+  5 minutes and after each job. Each job is rated for a tug: an offer your tug is too small for says which one it
+  needs. A new captain's board opens with a short deck-barge haul, a good first job.
   - **The pay** is by the minute a clean run takes (out to her, making fast, the tow, laying her in the berth),
     at a rate for the job's grade: about $700 a minute for a skiff's work, $1,150 for a Coastal Utility's, $1,700
     for a Heavy Azimuth's and $2,100 for the Ocean Salvage tug's. A heavy tow, a long way or a hard job (aground,
@@ -37,8 +39,8 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
     and need a Coastal Utility. **Long hauls** run a container barge out to Midway, on the Open Sea (a Heavy
     Azimuth), and the furthest to Southern Cross, Eastmost and Westmost, across the Deep Water (the Ocean Salvage
     tug).
-  - **Rescue and salvage:** a boat adrift, aground (pull her off first) or leaking (she founders on a timer), out
-    on the water. Bring her to the pier berth. The clock starts when you take it. Those on the Open Sea need a
+  - **Rescue and salvage:** a boat adrift, aground on a shoal in the Coastal Waters (pull her off first) or leaking
+    (she founders on a timer), out on the water. Bring her to the pier berth. The clock starts when you take it. Those on the Open Sea need a
     Coastal Utility, those in the Deep Water a Heavy Azimuth.
   - **Harbour piloting** (a Heavy Azimuth): bring a freighter from the outer anchorage into the deepwater berth
     between the dolphins, or take one out.
@@ -46,6 +48,8 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
     sinking. Bring her in to the outer anchorage. Take up the strain gently and give her a long line for the swell.
 - **Find her.** The job card (top left) says where she is and how far. An on-screen marker points to her
   (yellow) and then to where she's going (green); on the minimap she blinks yellow and the destination is green.
+  Where the straight line runs across the island, the marker leads round it **by sea**, turning point by turning
+  point, and the job is paid and timed by that way round.
 - **Towing.** Bring your stern within 16 m of one of her bitts (bow or stern; barges and ships have side bitts
   too), slow to her speed, and press **`G`** to make the towline fast. Moorings are cast off. Then:
   - **Hold `Q`** to heave in on the winch. It slows under load and stalls past half the line's breaking load.
@@ -55,8 +59,9 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   You can have both lines on one vessel: on her side by the bow line, the towline to another bitt. Ahead pushes
   her (your bow is fendered), astern pulls her. With both out, `Q` / `Z` work the towline and the bow line takes
   in its own slack.
-- **Deliver her.** Bring her inside the destination's yellow buoys, all of her, stopped and (at a berth) lined up
-  with it, and hold her there for 4 seconds. She moors and you're paid.
+- **Deliver her.** Bring her inside the destination's yellow buoys, all of her, and (at a berth) lined up with it.
+  Under about 1.6 knots the **dock hands take her lines** (at the outer anchorage she lets go her anchor), which
+  stops her; 4 seconds still and you're paid.
   - Every knock she takes comes off the pay (1% of her integrity costs 2.5%), and so does lateness (20% a minute,
     never below 40%).
   - Reputation rises with each job (less if she's battered or late).
@@ -167,6 +172,7 @@ to the home screen, with a button that saves your progress and installs it. The 
 | `src/game/BoatCatalog.js`, `Boats.js` | The four tug tiers (pull, line, mass, turning, the Z-drive, model fitting) and their loader |
 | `src/game/DangerZones.js`, `Harbours.js` | The distance tiers and their buoys; safe zones and the eight sea stations |
 | `src/game/FishTable.js`, `Bites.js` | The species, rarity tiers, values and bite odds |
+| `tools/routes/sea-routes.mjs` | The ways by water between the dock zones, measured on the terrain: the distances hauls are paid by and the turning points the marker leads through (`SEA_ROUTES`, `SEA_LANES` in `Jobs.js`) |
 | `src/game/HighScores.js`, `firebase/database.rules.json` | The high-score board (offline until `LEADERBOARD_CONFIG.DATABASE_URL` is set) and its database rules |
 | `src/game/Multiplayer.js` | Open-world multiplayer: joining, sending your boat, drawing other players |
 | `src/game/Gear.js`, `GameState.js`, `GameHUD.js` | Upgrade tracks by category (the Refit), the save (with the career: reputation and jobs), the tabbed harbour services (Jobs, Services, Shipyard, Refit, Career) |
