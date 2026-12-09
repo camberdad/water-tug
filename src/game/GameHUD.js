@@ -4,9 +4,9 @@ import { UPGRADES, CATEGORIES, nextLevel, FUEL_PRICE, REPAIR_PRICE, isBoatTrack 
 import { FishPortrait } from './FishPortrait.js';
 import * as U from './Units.js';
 import { BOATS, TUG_TIERS, tugOf, easePower } from './BoatCatalog.js';
-import { KIND_NAMES, JOB_KINDS } from './tug/Jobs.js';
+import { KIND_NAMES, JOB_KINDS, failCost } from './tug/Jobs.js';
 import { TOWLINE } from './tug/VesselTypes.js';
-import { RANKS, rankOf, tugLock } from './tug/Career.js';
+import { RANKS, rankOf, tugLock, refitLock, refitsOpenedAt } from './tug/Career.js';
 
 // DOM for the fishing game, in the look of the rest of the HUD (ui/ui.css tokens, .tw-glass):
 //   top right     purse and cooler / hold load
@@ -91,7 +91,7 @@ const CSS = /* css */`
 .gm-boat-row.is-current { background: rgba(var(--tw-aqua-rgb), 0.08); }
 .gm-tier { display: inline-block; min-width: 1.6em; text-align: center; font: 700 var(--tw-fs-xs) var(--tw-mono); color: #0b1418; background: var(--tw-aqua); border-radius: 4px; padding: 1px 4px; margin-right: var(--tw-1); }
 .gm-boat-row.is-locked .gm-tier { background: var(--tw-fill-2); color: var(--tw-ink-3); }
-.gm-boat-row.is-locked > span { opacity: 0.8; }
+.gm-shop-row.is-locked > span { opacity: 0.8; }
 .gm-rank-bar { height: 6px; border-radius: 3px; background: var(--tw-fill-2); overflow: hidden; margin-top: var(--tw-1); }
 .gm-rank-bar > span { display: block; height: 100%; background: var(--tw-sun); }
 .gm-panel.is-shop { width: calc(540 * var(--tw-u)); max-width: 94vw; }
@@ -568,7 +568,7 @@ export class GameHUD {
 
 // stat summary of one upgrade level, for the shop rows
 // what each tug tier is rated for (Jobs.js minTier)
-const RATED = [ 'deck barges, boats near the harbour', 'container barges, boats further out', 'harbour piloting: freighters into their berths', 'ocean salvage: dead ships from the Deep Water' ];
+const RATED = [ 'deck barges, rescues in the Coastal Waters', 'container barges, rescues on the Open Sea', 'harbour piloting, long hauls to Midway, rescues in the Deep Water', 'ocean salvage, far hauls across the Deep Water' ];
 
 // tonnes-force, for bollard pull and breaking loads
 const tonnes = ( n ) => `${ ( n / 9806.65 ).toFixed( n < 98066 ? 1 : 0 ) } t`;
@@ -624,7 +624,7 @@ GameHUD.prototype.renderShop = function () {
 		if ( J.active ) {
 
 			const j = J.active;
-			rows += `<div class="gm-shop-row gm-boat-row is-current"><span>On the job: ${ j.title } · ${ j.vessel.name }<small>${ offerLine( j ) }</small><small class="gm-boat-stats">Pay as it stands: $${ J.payNow( j ).toLocaleString() } of $${ j.pay.toLocaleString() }</small></span><button class="gm-btn is-ghost" data-abandon>Give up</button></div>`;
+			rows += `<div class="gm-shop-row gm-boat-row is-current"><span>On the job: ${ j.title } · ${ j.vessel.name }<small>${ offerLine( j ) }</small><small class="gm-boat-stats">Pay as it stands: $${ J.payNow( j ).toLocaleString() } of $${ j.pay.toLocaleString() }</small></span><button class="gm-btn is-ghost" data-abandon title="A cancellation fee and some reputation">Give up · $${ Math.min( s.money, failCost( j, false ).fee ).toLocaleString() } fee</button></div>`;
 
 		}
 
@@ -636,7 +636,7 @@ GameHUD.prototype.renderShop = function () {
 			return `<div class="gm-shop-row gm-boat-row"><span>${ KIND[ j.kind ] }: ${ j.title } <em class="gm-lvl">+${ j.rep } rep</em><small>${ j.blurb }</small><small class="gm-boat-stats">${ offerLine( j ) }</small>${ why }</span>${ btn }</div>`;
 
 		} ).join( '' ) || '<div class="gm-empty">No work just now. Check back soon.</div>';
-		foot = `<span class="gm-sub">${ rankOf( c.rep ).title } · reputation <b>${ c.rep }</b> · your ${ ( BOATS[ s.boat ] || BOATS.lobster ).name } is rated tier ${ s.stats.tier } · knocks and lateness come off the pay · new jobs in ${ Math.max( 1, Math.ceil( J.offersT / 60 ) ) } min</span>`;
+		foot = `<span class="gm-sub">${ rankOf( c.rep ).title } · reputation <b>${ c.rep }</b> · your ${ ( BOATS[ s.boat ] || BOATS.lobster ).name } is rated tier ${ s.stats.tier } · knocks and lateness come off the pay, and losing a job costs a fee · new jobs in ${ Math.max( 1, Math.ceil( J.offersT / 60 ) ) } min</span>`;
 
 	} else if ( tab === 'services' ) {
 
@@ -682,6 +682,10 @@ GameHUD.prototype.renderShop = function () {
 		rows += `<div class="gm-shop-row"><span>Jobs done: ${ c.jobs }<small>${ kinds }</small><small>${ c.failed } failed or given up</small></span><span class="gm-cash">$${ c.jobPay.toLocaleString() }</span></div>`;
 		const b = BOATS[ s.boat ] || BOATS.lobster;
 		rows += `<div class="gm-shop-row"><span>Your tug: ${ b.name } (tier ${ s.stats.tier })<small>Rated for ${ RATED[ s.stats.tier - 1 ] }</small><small>Bollard pull ${ tonnes( s.stats.pullN ) } · line ${ tonnes( TOWLINE.mbl * s.stats.lineMul ) } · hull ${ Math.ceil( s.hullHP ) } of ${ s.stats.hullHP }</small></span><span class="gm-have">${ s.boats.filter( ( id ) => TUG_TIERS.includes( id ) ).length } of ${ TUG_TIERS.length } tugs</span></div>`;
+		// the last two ranks open the best refits (the tugs have their own row below)
+		const refits = rk.next ? refitsOpenedAt( rk.index + 1 ) : [];
+		if ( refits.length ) rows += `<div class="gm-shop-row"><span>Next: ${ rk.next.title } opens the best refits<small>At reputation ${ rk.next.rep }: ${ refits.map( ( f ) => `${ f.label } (${ f.track.toLowerCase() })` ).join( ' · ' ) }</small></span></div>`;
+
 		const nextTug = TUG_TIERS.find( ( id ) => ! s.boats.includes( id ) );
 		if ( nextTug ) {
 
@@ -691,7 +695,7 @@ GameHUD.prototype.renderShop = function () {
 		}
 
 		rows += `<div class="gm-shop-row"><span>Lifetime earnings<small>Everything you have made: the high-score board ranks captains by it</small></span><span class="gm-cash">$${ s.earned.toLocaleString() }</span></div>`;
-		foot = '<span class="gm-sub">Every job delivered adds reputation (less for a battered or late tow); a job failed or given up takes some away. Your rank opens the bigger tugs, and a bigger tug the bigger jobs.</span>';
+		foot = '<span class="gm-sub">Every job delivered adds reputation (less for a battered or late tow); a job failed or given up takes some away, with a fee. Your rank opens the bigger tugs and, at the top, the best refits; a bigger tug opens the bigger jobs.</span>';
 
 	} else if ( tab === 'sell' ) {
 
@@ -708,12 +712,14 @@ GameHUD.prototype.renderShop = function () {
 			const cur = track.levels[ s.upgrades[ key ] | 0 ];
 			const next = nextLevel( s.upgrades, key );
 			const lvl = `${ ( s.upgrades[ key ] | 0 ) + 1 }/${ track.levels.length }`;
+			const lock = refitLock( s, key, next );
 			const btn = next
-				? `<button class="gm-btn" data-buy="${ key }" ${ next.cost > s.money ? 'disabled' : '' }>$${ next.cost.toLocaleString() }</button>`
+				? `<button class="gm-btn" data-buy="${ key }" ${ lock.ok ? '' : 'disabled' }>$${ next.cost.toLocaleString() }</button>`
 				: '<span class="gm-have">Maxed</span>';
 			const sub = next ? `Now: ${ cur.label } (${ describe( key, cur, s.boat ) }) → ${ describe( key, next, s.boat ) }` : `${ cur.label } · ${ describe( key, cur, s.boat ) }`;
 			const where = isBoatTrack( key ) ? `<em class="gm-lvl">⚓ ${ boatName }</em>` : '<em class="gm-lvl">🎣 yours</em>';
-			return `<div class="gm-shop-row"><span>${ track.name } <em class="gm-lvl">${ lvl }</em> ${ where }: ${ next ? next.label : cur.label }<small>${ sub }</small></span>${ btn }</div>`;
+			const why = next && lock.rank ? `<small class="gm-boat-stats"><b>${ lock.why }</b></small>` : '';
+			return `<div class="gm-shop-row${ lock.rank ? ' is-locked' : '' }"><span>${ track.name } <em class="gm-lvl">${ lvl }</em> ${ where }: ${ next ? next.label : cur.label }<small>${ sub }</small>${ why }</span>${ btn }</div>`;
 
 		} ).join( '' );
 

@@ -11,6 +11,7 @@ The work runs in three phases. Each one ships playable, with `npm test` green.
 | 1 | Analysis, the asset map, the towline physics, hitching and unhitching | **done** |
 | 2 | Jobs (barge hauling, rescue and salvage, harbour piloting), dock zones, waypoints on the minimap, collision penalties | **done** |
 | 3 | Career: the money and reputation loop, the shipyard, four tug tiers, upgrades | **done** |
+| 3.1 | The economy pass: pay by the clean minute and the grade, dearer fuel, failure fees, long hauls, ranks for 16 hours, cheaper fish | **done** |
 
 ---
 
@@ -257,15 +258,17 @@ tug is rated for bigger jobs: that is how a rank opens the bigger work.
 | Rank | Reputation | Opens |
 |---|---|---|
 | Deckhand | 0 | (the Harbor Skiff) |
-| Mate | 10 | the Coastal Utility |
-| Skipper | 30 | the Heavy Azimuth |
-| Tug Master | 60 | the Ocean Salvage tug |
-| Harbour Pilot | 100 | |
-| Salvage Master | 160 | |
+| Mate | 20 | the Coastal Utility |
+| Skipper | 110 | the Heavy Azimuth |
+| Tug Master | 250 | the Ocean Salvage tug |
+| Harbour Pilot | 425 | the second-best level of each refit (Phase 3.1) |
+| Salvage Master | 700 | the best level of each refit (Phase 3.1) |
+
+(The reputation figures are Phase 3.1's. Phase 3 had 10, 30, 60, 100 and 160.)
 
 The save (`GameState`, localStorage) keeps the money, the lifetime earnings, the career (reputation, jobs done and
 failed by kind, job pay), the tugs owned and each tug's own refit, her fuel and her hull. Diesel is $20 a litre,
-repairs $2 a hull point.
+repairs $25 a hull point (Phase 3.1; $2 before).
 
 ### The four tug tiers
 
@@ -273,8 +276,8 @@ repairs $2 a hull point.
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Harbor Skiff | the lobster boat, 8.2 m | free | Deckhand | 26 kN (2.7 t) | 6.1 t | 19 kn | ×1 | deck barges, rescues in band 1 |
 | 2 | Coastal Utility | the workboat, 9.3 m | $40,000 | Mate | 60 kN (6.1 t) | 11 t | 18 kn | ×2.4 | container barges, rescues in band 2 |
-| 3 | Heavy Azimuth | the trawler, 12.5 m, Z-drive | $150,000 | Skipper | 130 kN (13 t) | 18 t | 16 kn | ×5 | harbour piloting |
-| 4 | Ocean Salvage | the ship, 13 m | $400,000 | Tug Master | 240 kN (24 t) | 31 t | 18 kn | ×9 | ocean salvage |
+| 3 | Heavy Azimuth | the trawler, 12.5 m, Z-drive | $150,000 | Skipper | 130 kN (13 t) | 18 t | 16 kn | ×5 | harbour piloting, long hauls, rescues in band 3 |
+| 4 | Ocean Salvage | the ship, 13 m | $400,000 | Tug Master | 240 kN (24 t) | 31 t | 18 kn | ×9 | ocean salvage, far hauls |
 
 - A bigger tug can do all the smaller work. Each tier's stock line holds more than her stock pull.
 - **Mass** is her effective mass in surge and sway (`handling.mass`): a heavy tug is hard to yank about and carries
@@ -316,10 +319,10 @@ rating, so the winch cable comes first. The fish hold moved to the Fishing tab.
 
 | Kind | Grade | Needs |
 |---|---|---|
-| Barge hauling | deck barge / container barge | tier 1 / tier 2 |
-| Rescue and salvage | band 1 (260 to 620 m) / band 2 (760 to 1,250 m) | tier 1 / tier 2 |
+| Barge hauling | deck barge / container barge / long haul to Midway / far haul across the Deep Water (Phase 3.1) | tier 1 / 2 / 3 / 4 |
+| Rescue and salvage | band 1 (260 to 620 m) / band 2 (760 to 1,250 m) / band 3 (1,480 to 2,050 m, Phase 3.1) | tier 1 / 2 / 3 |
 | Harbour piloting | the freighter in or out | tier 3 |
-| **Ocean salvage** (new) | a dead freighter 1,480 to 2,050 m out in the Deep Water, drifting or sinking, to the outer anchorage: about $46,000 to $62,000, up to $80,000 for a sinking one | tier 4 |
+| **Ocean salvage** (new) | a dead freighter 1,480 to 2,050 m out in the Deep Water, drifting or sinking, to the outer anchorage | tier 4 |
 
 - The board has four offers, one of each kind. A job above your tug's rating shows locked: "Needs a Coastal
   Utility tug or bigger".
@@ -348,3 +351,65 @@ rating, so the winch cable comes first. The fish hold moved to the Fishing tab.
 - ranks and progress; the shipyard's rank-then-money lock
 - the job grades over 300 boards; a skiff always has work; ocean salvage lies in the Deep Water
 - on the real hull, each tier's top speed matches the shipyard; the Z-drive turns nearly on the spot; nothing spins
+
+## 5. Phase 3.1: the economy pass (done)
+
+The audit after Phase 3 found the money and the progress ran out in about 3 hours of good play. One job on each
+tier's board paid far better than the rest; fuel was 2% of the pay; failing cost almost nothing; the clocks were two
+to three times a clean run; fishing out-earned towing; the tow-in fee was a fifth of your money.
+
+### The pay
+
+`Jobs.js` prices every job from the time a clean run takes (`jobTime`) and the job's grade (the tug tier it needs):
+
+- **Clean time** = out (from the pier at the grade's cruise speed) + making fast (60 s, twice that aground) + the
+  tow (the distance at `towSpeed( grade, type )`, 85% of a measured tow speed) + laying her in (90 s at a berth or
+  station, 150 s at the deepwater berth, 40 s at the anchorage, up to 1.8 times that for a heavy one).
+- **Pay** = `GRADE_RATE[ grade ]` a clean minute × difficulty: $700, $1,150, $1,700, $2,100. Aground ×1.2, leaking
+  ×1.15, sinking freighter ×1.2, inbound pilot ×1.15. Rounded to $50 ($100 over $20,000).
+- **Reputation** = 0.6 a clean minute × difficulty (at least 1).
+- **The clock** = 1.7 × (the tow and the berthing; for a rescue or salvage, the whole run, out there too) + 2 min.
+- Every job pays its grade's rate within 1% (up to 20% more for a hard one), whatever its kind, so each tier has
+  several jobs worth taking; lower-grade work pays about three quarters as much a minute.
+
+### Long hauls and the outer stations
+
+Four more dock zones, at the sea stations: **Midway** on the Open Sea (about 1 km out) and **Southern Cross**,
+**Eastmost** and **Westmost** in the Deep Water (1.6 to 1.8 km). A long haul (grade 3) runs a container barge
+between Midway and an inner berth; a far haul (grade 4) between a Deep Water station and an inner berth or Midway.
+Deep Water rescues (band 3) are grade 3. The board leans toward the tug's tier (`HAUL_MIX`, `RESCUE_MIX`), and
+never deals a board with nothing the tug may take (it falls back to a deck barge).
+
+### Costs
+
+| | Before | Now |
+|---|---|---|
+| Fuel | 2% of the pay | about 11% at the job's own grade (tanks and burn ×3: still 21 minutes flat out); a big tug on a small job burns a third of the pay |
+| Repairs | $2 a hull point | $25 |
+| Giving a job up | some reputation | 15% of the pay to the owner, half its reputation (at least 2) |
+| She founders | some reputation | 25% of the pay, all its reputation (at least 3) |
+| Tow-in | a fifth of your money | $2,000 / $4,000 / $8,000 / $15,000 by tier |
+
+### The ranks and the refit
+
+The ranks were spread out (table above) so that, played well, they come at: Mate 0.5 h, Skipper 2.9 h, Tug Master
+6.2 h, Harbour Pilot 10.1 h, Salvage Master 16.2 h (the refits paid for by about 15 h). The top two levels of each
+refit track carry `rank: 4` and `rank: 5` (`Gear.js`); `refitLock` in `Career.js` gates them. The Refit tab shows
+the rank a level needs, the Career tab what the next rank opens, and the promotion toast names the refits.
+
+A save from before (no `econ: 2`) is carried over once in `GameState.fromJSON`: its fuel is tripled for the bigger
+tanks and its reputation mapped onto the new ranks (`carryRep`), keeping the same rank and the same way through it.
+
+### Fishing and diving
+
+At Water Wars' prices a fish a minute came to about $270,000 an hour at the pier and $900,000 in the Deep Water.
+`fishPrice` (`FishTable.js`) keeps prices up to $100 and cuts the rest to a twentieth: about $19,000 an hour at the
+pier and $51,000 out deep, at the same optimistic fish a minute. The best fish sells for about $7,300. Diving chests
+hold about a twelfth of the cash (tier 3: $5,000 to $12,000).
+
+### Tests
+
+`test/game-logic.mjs` has an economy block: each job's rate a clean minute by grade; the clock; no one kind always
+the best; tow speeds; fuel about a tenth of the pay at the job's grade; the outer stations and long hauls; failure
+costs and the fee taking only what money there is; the flat tow-in fee; the rank-gated refits and `refitLock`;
+`carryRep` and an old save migrated once; fish and chest prices.

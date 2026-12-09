@@ -5,19 +5,29 @@ import { VESSEL_TYPES } from './VesselTypes.js';
 // Water Tug, Phase 2: harbour jobs. Plain data and pure functions (the node tests read them; JobBoard.js runs
 // them in the game).
 //
-//   Barge hauling      a moored barge from one berth to another (the barge berth in the harbour, the four inner
-//                      sea stations). Container barges are heavier and pay more.
+//   Barge hauling      a moored barge from one berth to another (the barge berth in the harbour, the sea
+//                      stations). Container barges are heavier; the long hauls go out to Midway Station and the
+//                      far outposts.
 //   Rescue & salvage   a boat broken down out on the water: drifting, leaking (she sinks if you are too slow) or
-//                      aground (pull her off first). Tow her to the pier berth. Further out pays more.
+//                      aground (pull her off first). Tow her to the pier berth. The further out, the bigger the tug.
 //   Harbour piloting   a coastal freighter with no engine: from the outer anchorage into the deepwater berth
 //                      (stopped between the dolphins, lying along them), or back out.
 //   Ocean salvage      (Phase 3) a dead freighter far out in the Deep Water, drifting or sinking: bring her in to
 //                      the outer anchorage.
 //
-// Phase 3: each job is rated for a tug tier (minTier: BoatCatalog TUG_TIERS): deck barges and the near rescues
-// for the Harbor Skiff, container barges and the far rescues for a Coastal Utility, piloting for a Heavy Azimuth,
-// ocean salvage for the Ocean Salvage tug. A bigger tug can do all the smaller work. Your rank (Career.js) opens
-// the bigger tugs.
+// Phase 3: each job has a grade, the tug tier it needs (minTier: BoatCatalog TUG_TIERS). A bigger tug can do all
+// the smaller work. Your rank (Career.js) opens the bigger tugs.
+//
+//   grade 1 (Harbor Skiff)      deck barges between the inner berths, rescues in the Coastal Waters
+//   grade 2 (Coastal Utility)   container barges between the inner berths, rescues in the Open Sea
+//   grade 3 (Heavy Azimuth)     harbour piloting, long hauls to and from Midway, rescues in the Deep Water
+//   grade 4 (Ocean Salvage)     ocean salvage, hauls to and from the far outposts
+//
+// The pay (the economy pass) is the time a tug of the job's grade needs to do it cleanly (out to her, making fast,
+// the tow, berthing her: jobTime) at the grade's rate per minute, times the job's difficulty. So every kind of
+// job at a grade pays about the same per minute, a higher grade pays more, and work below your tug's grade pays
+// less per minute than work at it: a bigger tug does it faster, but not that much faster. Reputation follows the
+// same time, and so does the clock (the time allowed is about 1.7 times a clean run).
 //
 // A job is delivered when the tow lies inside the destination zone (all of her for a berth), nearly stopped
 // and, for a berth, lined up with it, for a few seconds. The pay drops with every knock she takes (the
@@ -29,6 +39,7 @@ export const LATE_PER_MIN = 0.2; // pay lost per minute late...
 export const LATE_FLOOR = 0.4; // ...down to this much of it
 export const KNOCK_PENALTY = 2.5; // pay lost per unit of knock damage (integrity 0..1): a 10% dent costs 25%
 export const JOB_KINDS = [ 'haul', 'rescue', 'pilot', 'salvage' ];
+export const OUT_THERE = new Set( [ 'rescue', 'salvage' ] ); // found out on the water: the clock starts when you take the job (else when you make fast)
 export const KIND_NAMES = { haul: 'Barge hauling', rescue: 'Rescue & salvage', pilot: 'Harbour piloting', salvage: 'Ocean salvage' };
 
 // ---- dock zones: rectangles on the water, { x, z } centre, yaw (the zone's length runs along (sin yaw, cos yaw)),
@@ -51,9 +62,16 @@ export const DOCK_ZONES = {
 	east: station( 'east', 1, 'Eastwind' ),
 	southwest: station( 'southwest', - 1, 'Southreach' ),
 	southeast: station( 'southeast', 1, 'Coral Light' ),
+	// the long hauls (grade 3: Midway, out in the Open Sea; grade 4: the outposts in the Deep Water)
+	midway: station( 'midway', 1, 'Midway' ),
+	south: station( 'south', - 1, 'Southern Cross' ),
+	'far-east': station( 'far-east', 1, 'Eastmost' ),
+	'far-west': station( 'far-west', - 1, 'Westmost' ),
 };
 
-export const HAUL_BERTHS = [ 'barges', 'west', 'east', 'southwest', 'southeast' ];
+export const HAUL_BERTHS = [ 'barges', 'west', 'east', 'southwest', 'southeast' ]; // the inner berths
+export const LONG_BERTHS = [ 'midway' ]; // grade 3
+export const FAR_BERTHS = [ 'south', 'far-east', 'far-west' ]; // grade 4
 
 // the dolphins along the deepwater berth's side (world { x, z }): three breasting dolphins a ship lies against
 export function dolphinsOf( zone ) {
@@ -146,15 +164,79 @@ export function rng( seed ) {
 
 const pick = ( r, a ) => a[ Math.floor( r() * a.length ) % a.length ];
 const dist = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
-const round = ( v, to = 50 ) => Math.round( v / to ) * to;
+// pick a key by weight: ws { key: weight }
+const weighted = ( r, ws ) => {
 
-// rescue spots: far enough out to be a trip, by danger band (distance from the harbour)
-const RESCUE_BANDS = [
-	{ tier: 1, r0: 260, r1: 620, mul: 1 },
-	{ tier: 2, r0: 760, r1: 1250, mul: 1.6 },
+	const keys = Object.keys( ws ).filter( ( k ) => ws[ k ] > 0 );
+	let x = r() * keys.reduce( ( a, k ) => a + ws[ k ], 0 );
+	for ( const k of keys ) if ( ( x -= ws[ k ] ) < 0 ) return k;
+	return keys[ keys.length - 1 ];
+
+};
+
+// ---- pay
+
+// $ per minute of clean work, and reputation per minute, by grade (minTier)
+export const GRADE_RATE = [ 0, 700, 1150, 1700, 2100 ];
+export const GRADE_REP = [ 0, 0.6, 0.6, 0.6, 0.6 ];
+// how fast a tug of each grade does the work (m/s): cruising (0.9 of her top speed), and her steady tow of each
+// vessel, measured on the real hull and towline by a careful skipper (knots; test/game-logic.mjs checks two), x0.85
+// for getting her going and the turns
+const CRUISE = [ 0, 8.8, 8.5, 7.3, 8.2 ];
+const TOW_KN = {
+	1: { flat: 8.9, barge: 5.9, freighter: 4.6, launch: 10.5, sportfisher: 10.5, trawler: 10.9 },
+	2: { flat: 11.3, barge: 8.2, freighter: 7.0, launch: 12.9, sportfisher: 12.9, trawler: 13.3 },
+	3: { flat: 12.4, barge: 9.9, freighter: 9.0, launch: 13.3, sportfisher: 13.3, trawler: 13.5 },
+	4: { flat: 15.0, barge: 12.5, freighter: 11.7, launch: 15.8, sportfisher: 15.8, trawler: 16.0 },
+};
+export const towSpeed = ( grade, type ) => TOW_KN[ grade ][ type ] * 0.5144 * 0.85;
+export const HITCH_S = 60; // making fast (and twice that to pull a boat off the ground)
+export const BERTH_S = { berth: 90, station: 90, deep: 150, anchorage: 40 }; // laying her in the zone and holding her
+// ...and longer for a heavy tow, which takes a long time to get going and to stop: x( 1 + 0.8 m / 520 t )
+const HEAVY = 0.8 / 520000;
+
+// a clean run of a job by a tug of its grade, in seconds: { out (from harbour services to her), hitch, tow, berth,
+// total }
+export function jobTime( job ) {
+
+	const g = job.minTier || 1, zone = DOCK_ZONES[ job.zone ];
+	const out = dist( DOCK_ZONES.pier, job.start ) / CRUISE[ g ];
+	const hitch = HITCH_S * ( job.start.aground ? 2 : 1 );
+	const tow = job.dist / towSpeed( g, job.type );
+	const berth = ( zone.dolphins ? BERTH_S.deep : BERTH_S[ zone.kind ] ) * ( 1 + HEAVY * VESSEL_TYPES[ job.type ].mass );
+	return { out, hitch, tow, berth, total: out + hitch + tow + berth };
+
+}
+
+// a job's pay, reputation and time allowed, from its clean run and its difficulty (x pay and reputation)
+function price( job, difficulty = 1 ) {
+
+	const t = jobTime( job ), g = job.minTier || 1, min = t.total / 60;
+	const pay = GRADE_RATE[ g ] * min * difficulty;
+	job.pay = Math.round( pay / ( pay < 20000 ? 50 : 100 ) ) * ( pay < 20000 ? 50 : 100 );
+	job.rep = Math.max( 1, Math.round( GRADE_REP[ g ] * min * difficulty ) );
+	// the clock runs from taking the job for a boat out there, else from making fast
+	const timed = OUT_THERE.has( job.kind ) ? t.total : t.tow + t.berth;
+	job.timeS = Math.round( timed * 1.7 + 120 );
+	job.cleanS = Math.round( t.total );
+	return job;
+
+}
+
+// the bands out to sea for rescues, by grade (distance from the harbour; the Coastal Waters, the Open Sea, the
+// Deep Water)
+export const RESCUE_BANDS = [
+	null,
+	{ tier: 1, r0: 260, r1: 620, zone: 'the Coastal Waters' },
+	{ tier: 2, r0: 760, r1: 1250, zone: 'the Open Sea' },
+	{ tier: 3, r0: 1480, r1: 2050, zone: 'the Deep Water' },
 ];
 // ocean salvage: out in the Deep Water (DangerZones tier 3)
 export const SALVAGE_BAND = { tier: 3, r0: 1480, r1: 2050 };
+
+// what the board leans toward for each tug tier (a job above her grade shows, locked: something to aim for)
+const HAUL_MIX = [ null, { flat: 0.8, barge: 0.2 }, { flat: 0.3, barge: 0.55, long: 0.15 }, { flat: 0.15, barge: 0.3, long: 0.45, far: 0.1 }, { flat: 0.1, barge: 0.2, long: 0.3, far: 0.4 } ];
+const RESCUE_MIX = [ null, { 1: 0.85, 2: 0.15 }, { 1: 0.35, 2: 0.55, 3: 0.1 }, { 1: 0.15, 2: 0.35, 3: 0.5 }, { 1: 0.15, 2: 0.35, 3: 0.5 } ];
 
 let _seq = 0;
 
@@ -163,50 +245,60 @@ let _seq = 0;
 // (Towing.findWater).
 export function makeJob( kind, r, ctx = {} ) {
 
-	const id = 'job' + ( ++ _seq ), tier = ctx.tier || 1;
+	const id = 'job' + ( ++ _seq ), tier = Math.max( 1, Math.min( 4, ctx.tier || 1 ) );
 	if ( kind === 'haul' ) {
 
-		const from = DOCK_ZONES[ pick( r, HAUL_BERTHS ) ];
-		let to = from;
-		while ( to === from ) to = DOCK_ZONES[ pick( r, HAUL_BERTHS ) ];
-		// a skiff's board is mostly deck barges (now and then a container barge to aim for)
-		const type = r() < ( tier >= 2 ? 0.5 : 0.8 ) ? 'flat' : 'barge';
-		const d = dist( from, to );
-		const mul = type === 'barge' ? 1.6 : 1;
-		return {
-			id, kind, type, title: `Haul a ${ VESSEL_TYPES[ type ].label.toLowerCase() }`,
+		// deck barges and container barges between the inner berths; container barges on the long hauls
+		const route = ctx.route || weighted( r, HAUL_MIX[ tier ] );
+		const type = route === 'flat' ? 'flat' : 'barge';
+		const grade = { flat: 1, barge: 2, long: 3, far: 4 }[ route ];
+		let from, to;
+		if ( route === 'flat' || route === 'barge' ) {
+
+			from = DOCK_ZONES[ pick( r, HAUL_BERTHS ) ];
+			to = from;
+			while ( to === from ) to = DOCK_ZONES[ pick( r, HAUL_BERTHS ) ];
+
+		} else {
+
+			// one end out there, the other in the harbour or at an inner station (a far haul may run from Midway)
+			const outer = DOCK_ZONES[ pick( r, route === 'long' ? LONG_BERTHS : FAR_BERTHS ) ];
+			const inner = DOCK_ZONES[ pick( r, route === 'far' ? [ ...HAUL_BERTHS, ...LONG_BERTHS ] : HAUL_BERTHS ) ];
+			[ from, to ] = r() < 0.5 ? [ outer, inner ] : [ inner, outer ];
+
+		}
+
+		const label = VESSEL_TYPES[ type ].label.toLowerCase();
+		return price( {
+			id, kind, type, route, title: route === 'long' || route === 'far' ? `Long haul: a ${ label }` : `Haul a ${ label }`,
 			from: from.id, zone: to.id, fromName: from.name, toName: to.name,
 			start: { x: from.x, z: from.z, yaw: from.yaw, state: 'moored' },
-			dist: d, pay: round( ( 2500 + d * 12 ) * mul ), rep: type === 'barge' ? 4 : 3, minTier: type === 'barge' ? 2 : 1,
-			timeS: Math.round( d / ( type === 'barge' ? 1.3 : 1.7 ) + 180 ),
-			blurb: `${ type === 'barge' ? 'Loaded containers' : 'An empty deck barge' }, moored at ${ from.name }. Deliver her to ${ to.name }.`,
-		};
+			dist: dist( from, to ), minTier: grade,
+			blurb: `${ type === 'barge' ? 'Loaded containers' : 'An empty deck barge' }, moored at ${ from.name }. Deliver her to ${ to.name }${ route === 'far' ? ', across the Deep Water' : route === 'long' ? ', out across the Open Sea' : '' }.`,
+		} );
 
 	}
 
 	if ( kind === 'rescue' ) {
 
-		// the far band for a Coastal Utility or bigger, now and then
-		const band = r() < 0.6 || tier < 2 ? RESCUE_BANDS[ 0 ] : RESCUE_BANDS[ 1 ];
+		const band = RESCUE_BANDS[ Number( weighted( r, RESCUE_MIX[ tier ] ) ) ];
 		const a = 0.15 * Math.PI + r() * 0.7 * Math.PI; // the seaward half (the island lies to the north)
 		const rad = band.r0 + r() * ( band.r1 - band.r0 );
 		const x = HARBOUR.x + Math.cos( a ) * rad, z = HARBOUR.z + Math.sin( a ) * rad;
 		const type = pick( r, [ 'launch', 'sportfisher', 'trawler' ] );
 		const trouble = pick( r, [ 'adrift', 'adrift', 'leaking', 'aground' ] );
 		const to = DOCK_ZONES.pier;
-		const d = Math.hypot( x - to.x, z - to.z );
-		const tmul = trouble === 'aground' ? 1.4 : trouble === 'leaking' ? 1.3 : 1;
-		const timeS = Math.round( d * 2 / 2.4 + 240 );
-		return {
+		const job = price( {
 			id, kind, type, trouble, title: trouble === 'aground' ? 'Salvage a grounded boat' : trouble === 'leaking' ? 'Rescue a sinking boat' : 'Rescue a boat adrift',
-			zone: to.id, toName: to.name, tier: band.tier,
-			start: { x, z, yaw: r() * Math.PI * 2, state: 'adrift', aground: trouble === 'aground', leakS: trouble === 'leaking' ? Math.round( timeS * 1.35 ) : 0 },
-			dist: d, pay: round( ( 2000 + d * 10 ) * band.mul * tmul ), rep: 3 + band.tier + ( trouble === 'adrift' ? 0 : 1 ),
-			timeS, minTier: band.tier,
+			zone: to.id, toName: to.name, tier: band.tier, where: band.zone,
+			start: { x, z, yaw: r() * Math.PI * 2, state: 'adrift', aground: trouble === 'aground' },
+			dist: Math.hypot( x - to.x, z - to.z ), minTier: band.tier,
 			blurb: trouble === 'aground' ? 'Run aground and stuck fast. Pull her off without tearing her open, then bring her in.'
 				: trouble === 'leaking' ? 'Engine dead and taking on water. She will go down if you take too long.'
 					: 'Engine failure, drifting with the wind. Bring her in to the pier.',
-		};
+		}, trouble === 'aground' ? 1.2 : trouble === 'leaking' ? 1.15 : 1 );
+		job.start.leakS = trouble === 'leaking' ? Math.round( job.timeS * 1.35 ) : 0;
+		return job;
 
 	}
 
@@ -216,39 +308,50 @@ export function makeJob( kind, r, ctx = {} ) {
 		const rad = SALVAGE_BAND.r0 + r() * ( SALVAGE_BAND.r1 - SALVAGE_BAND.r0 );
 		const x = HARBOUR.x + Math.cos( a ) * rad, z = HARBOUR.z + Math.sin( a ) * rad;
 		const to = DOCK_ZONES.anchorage;
-		const d = Math.hypot( x - to.x, z - to.z );
 		const sinking = r() < 0.3;
-		const timeS = Math.round( d / 1.1 + 420 );
-		return {
+		const job = price( {
 			id, kind, type: 'freighter', trouble: sinking ? 'leaking' : 'adrift', title: sinking ? 'Save a sinking freighter' : 'Salvage a drifting freighter',
 			zone: to.id, toName: to.name, tier: SALVAGE_BAND.tier,
-			start: { x, z, yaw: r() * Math.PI * 2, state: 'adrift', leakS: sinking ? Math.round( timeS * 1.4 ) : 0 },
-			dist: d, pay: round( ( 20000 + d * 22 ) * ( sinking ? 1.3 : 1 ), 100 ), rep: sinking ? 14 : 12, timeS, minTier: 4,
+			start: { x, z, yaw: r() * Math.PI * 2, state: 'adrift' },
+			dist: Math.hypot( x - to.x, z - to.z ), minTier: 4,
 			blurb: sinking ? 'A freighter abandoned in the Deep Water, holed and settling. Get a line on her and bring her in before she goes.'
 				: 'A freighter with a dead engine, drifting in the Deep Water, 520 tonnes. Bring her in to the outer anchorage.',
-		};
+		}, sinking ? 1.2 : 1 );
+		job.start.leakS = sinking ? Math.round( job.timeS * 1.4 ) : 0;
+		return job;
 
 	}
 
-	// pilot: in from the anchorage to the deepwater berth, or out
+	// pilot: in from the anchorage to the deepwater berth (laid between the dolphins: harder), or out
 	const inbound = r() < 0.65;
 	const A = DOCK_ZONES.anchorage, B = DOCK_ZONES.deep;
 	const from = inbound ? A : B, to = inbound ? B : A;
-	return {
+	return price( {
 		id, kind: 'pilot', type: 'freighter', inbound, title: inbound ? 'Berth a freighter' : 'Take a freighter out',
 		from: from.id, zone: to.id, fromName: from.name, toName: to.name,
 		start: { x: from.x + ( inbound ? ( r() - 0.5 ) * 30 : 0 ), z: from.z + ( inbound ? ( r() - 0.5 ) * 30 : 0 ), yaw: inbound ? r() * Math.PI * 2 : B.yaw, state: 'moored' },
-		dist: dist( from, to ), pay: inbound ? 18000 : 14000, rep: inbound ? 8 : 6, timeS: inbound ? 720 : 600,
-		minTier: 3,
+		dist: dist( from, to ), minTier: 3,
 		blurb: inbound ? 'A dead ship at the outer anchorage, 520 tonnes. Bring her in and lay her alongside the dolphins, stopped and lined up.'
 			: 'A dead ship at the deepwater berth. Pull her off the dolphins without a scrape and leave her at the outer anchorage.',
-	};
+	}, inbound ? 1.15 : 1 );
 
 }
 
 // the board: one of each kind (a job above your tug's rating shows, locked: something to aim for)
 export function makeOffers( r, ctx = {} ) {
 
-	return JOB_KINDS.map( ( k ) => makeJob( k, r, ctx ) );
+	const board = JOB_KINDS.map( ( k ) => makeJob( k, r, ctx ) );
+	// never a board with nothing she may take: then the haul is a deck barge (any tug may)
+	if ( ! board.some( ( j ) => j.minTier <= ( ctx.tier || 1 ) ) ) board[ 0 ] = makeJob( 'haul', r, { ...ctx, route: 'flat' } );
+	return board;
+
+}
+
+// what a failed job costs you: { fee, rep }. Giving it up: a cancellation fee and half its reputation; losing her
+// (she sank): the owner's claim and all of it
+export function failCost( job, sank = false ) {
+
+	const fee = Math.round( job.pay * ( sank ? 0.25 : 0.15 ) / 50 ) * 50;
+	return { fee, rep: sank ? Math.max( 3, job.rep ) : Math.max( 2, Math.ceil( job.rep / 2 ) ) };
 
 }

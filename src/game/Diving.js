@@ -28,10 +28,12 @@ export const WRECK_PLAN = [
 	[ 3, 3, [ 55, 89 ] ], // (the Deadwater reaches the charted terrain only in its corners, 60-90 m down)
 ];
 export const CHEST_REFILL_S = 30 * 60; // an opened chest fills again after this long
+// (Water Tug's economy pass: about a twelfth of Water Wars' cash. The chests fill again every half hour, and a round
+// of the deep wrecks paid more than any tug's work)
 export const LOOT = {
-	1: { cash: [ 2000, 6000 ], gear: 0.1, map: 0.15 },
-	2: { cash: [ 12000, 35000 ], gear: 0.2, map: 0.2 },
-	3: { cash: [ 60000, 150000 ], gear: 0.35, map: 0.25 },
+	1: { cash: [ 150, 500 ], gear: 0.1, map: 0.15 },
+	2: { cash: [ 1000, 3000 ], gear: 0.2, map: 0.2 },
+	3: { cash: [ 5000, 12000 ], gear: 0.35, map: 0.25 },
 };
 export const MAP_MUL = 3; // a treasure-map chest pays this many times a chest of its tier
 export const SHARKS = { 1: 0, 2: 1, 3: 2 }; // per wreck, while you dive at it

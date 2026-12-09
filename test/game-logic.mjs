@@ -1,12 +1,12 @@
 // Plain-node tests of the fishing game logic (no GPU): bites, the catch fight, inventory, save.
 import { readFileSync, existsSync } from 'node:fs';
-import { FISH, FISH_IDS, fishValue, fishLengthCm, TIERS, TIER_IDS, TROPHY_VALUE, cutPrice } from '../src/game/FishTable.js';
+import { FISH, FISH_IDS, fishValue, fishLengthCm, TIERS, TIER_IDS, TROPHY_VALUE, cutPrice, fishPrice } from '../src/game/FishTable.js';
 import { habitatAt, pickSpecies, rollWeight, biteDelay, tierChances, TIER_ODDS } from '../src/game/Bites.js';
 import { CatchMinigame } from '../src/game/CatchMinigame.js';
 import { GameState } from '../src/game/GameState.js';
-import { gearStats, defaultUpgrades, UPGRADES, FUEL_PRICE, fuelBurn, isBoatTrack, CATEGORIES } from '../src/game/Gear.js';
+import { gearStats, defaultUpgrades, UPGRADES, FUEL_PRICE, REPAIR_PRICE, fuelBurn, isBoatTrack, CATEGORIES } from '../src/game/Gear.js';
 import { BOATS, berthX, TUG_TIERS, tugOf, tugHandling, applyBoat, tierName } from '../src/game/BoatCatalog.js';
-import { RANKS, rankOf, tugLock, tugsOpenedAt } from '../src/game/tug/Career.js';
+import { RANKS, rankOf, tugLock, tugsOpenedAt, refitsOpenedAt, refitLock, carryRep } from '../src/game/tug/Career.js';
 import { rollNetItem, PROTECTED, TRAWL_IDS, protectedLeft, followRope, NET_DRAG, TOW_MAX } from '../src/game/Trawl.js';
 import { dangerZoneAt, DANGER_ZONES } from '../src/game/DangerZones.js';
 import { BoatController } from '../src/player/BoatController.js';
@@ -17,7 +17,7 @@ import { Vector3, Group } from '../src/engine/index.js';
 import { hullOutline, placeOutline, hullContact } from '../src/game/tug/HullContact.js';
 import { Hull2D, TowlineModel, lineSag, contact } from '../src/game/tug/TowPhysics.js';
 import { VESSEL_TYPES, VESSEL_IDS, TOWLINE } from '../src/game/tug/VesselTypes.js';
-import { DOCK_ZONES, HAUL_BERTHS, dolphinsOf, zoneCheck, alignError, jobPay, jobRep, makeOffers, makeJob, rng as jobRng, STILL_SPEED, JOB_KINDS, SALVAGE_BAND } from '../src/game/tug/Jobs.js';
+import { DOCK_ZONES, HAUL_BERTHS, LONG_BERTHS, FAR_BERTHS, dolphinsOf, zoneCheck, alignError, jobPay, jobRep, makeOffers, makeJob, rng as jobRng, STILL_SPEED, JOB_KINDS, SALVAGE_BAND, RESCUE_BANDS, GRADE_RATE, failCost, jobTime, towSpeed } from '../src/game/tug/Jobs.js';
 import { HARBOUR } from '../src/game/DangerZones.js';
 import { weatherAt, spellKind, WEATHER, WEATHER_KEYS, SPELL_S, spectrumChanged, SharedWeather } from '../src/game/Weather.js';
 import { Leaderboard, sanitize, oneRunPerPlayer, snapshotOf, LEADERBOARD_CONFIG, rowId } from '../src/game/HighScores.js';
@@ -196,12 +196,12 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	st.money = 100;
 	ok( st.buy( 'reel' ) && st.upgrades.reel === 1 && st.money === 10 && st.stats.reelSpeed === 1.6, 'buying the reel upgrade' );
 	ok( st.buy( 'reel' ) === null && st.upgrades.reel === 1, 'cannot buy what you cannot afford' );
-	ok( st.fuelL === 40 && st.burn( 30 ) === 10 && st.refuelCost() === 30 * FUEL_PRICE, 'fuel burns and costs to refill' );
+	ok( st.fuelL === 120 && st.burn( 30 ) === 90 && st.refuelCost() === 30 * FUEL_PRICE, 'fuel burns and costs to refill (Water Tug: a 120 L tank)' );
 	st.money = 13 * FUEL_PRICE;
-	ok( st.refuel() === 13 && st.money === 0 && Math.abs( st.fuelL - 23 ) < 1e-6, 'refuel stops when the money runs out' );
+	ok( st.refuel() === 13 && st.money === 0 && Math.abs( st.fuelL - 103 ) < 1e-6, 'refuel stops when the money runs out' );
 	ok( FUEL_PRICE >= 10, 'diesel is dear' );
 	st.money = UPGRADES.fuel.levels[ 1 ].cost + UPGRADES.fishFinder.levels[ 1 ].cost;
-	ok( st.buy( 'fuel' ) && st.fuelL === 80, 'a new tank comes full' );
+	ok( st.buy( 'fuel' ) && st.fuelL === 240, 'a new tank comes full' );
 	ok( st.buy( 'fishFinder' ) && st.stats.finder === true && st.buy( 'fishFinder' ) === null, 'fish finder: one level' );
 
 }
@@ -210,9 +210,9 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 
 	const m = new Map();
 	const st = new GameState( { getItem: ( k ) => m.get( k ) ?? null, setItem: ( k, v ) => m.set( k, v ) } );
-	ok( st.hullHP === 100 && st.damage( 30 ) === 70 && st.repairCost() === 60, 'hull damage and repair cost' );
-	st.money = 40;
-	ok( st.repair() === 20 && st.money === 0 && st.hullHP === 90, 'repairs stop when the money runs out' );
+	ok( st.hullHP === 100 && st.damage( 30 ) === 70 && st.repairCost() === 30 * REPAIR_PRICE && REPAIR_PRICE === 25, 'hull damage and repair cost ($25 a point)' );
+	st.money = 20 * REPAIR_PRICE + 10;
+	ok( st.repair() === 20 && st.money === 10 && st.hullHP === 90, 'repairs stop when the money runs out' );
 	st.money = UPGRADES.armor.levels[ 1 ].cost;
 	ok( st.buy( 'armor' ) && st.stats.hullHP === 160 && st.hullHP === 150, 'new armour adds its points to a damaged hull' );
 	st.heal( 1000 );
@@ -234,7 +234,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	ok( st.buyBoat( 'trawler' ) === null && st.boat === 'lobster' && st.money === 1000, 'boats cost real money' );
 	st.money = BOATS.trawler.price + 5;
 	ok( st.buyBoat( 'trawler' ) === null && st.boat === 'lobster', 'Water Tug: and the rank for her (a Heavy Azimuth needs a Skipper)' );
-	st.career.rep = 30;
+	st.career.rep = RANKS[ tugOf( 'trawler' ).rank ].rep;
 	ok( st.buyBoat( 'trawler' ) && st.boat === 'trawler' && st.money === 5 && st.boats.includes( 'trawler' ), 'buying a boat puts it in use' );
 	ok( st.stats.hullHP === Math.round( 100 * BOATS.trawler.hullMul ) && st.stats.holdKg === 30 + BOATS.trawler.holdKg, 'boat stats multiply the upgrades' );
 	ok( st.buyBoat( 'trawler' ) === null, 'cannot buy a boat twice' );
@@ -266,8 +266,9 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	}
 
 	ok( inBand, 'every species sits in its tier\'s value band' );
-	ok( fishValue( 'silverside', 0.02 ) === 225 && fishValue( 'marlin', 200 ) === 144000, 'values run from $225 to $144,000 (1.7.1: 40% off over $1,000)' );
-	ok( cutPrice( 800 ) === 800 && cutPrice( 1000 ) === 1000 && cutPrice( 1200 ) === 1000 && cutPrice( 10000 ) === 6000 && cutPrice( 240000 ) === 144000, 'fish over $1,000 sell for 40% less, never under $1,000' );
+	ok( fishValue( 'silverside', 0.02 ) === 105 && fishValue( 'marlin', 200 ) === 7295, 'values run from $105 to $7,295 (Water Tug: a twentieth over $100)' );
+	ok( fishPrice( 60 ) === 60 && fishPrice( 100 ) === 100 && fishPrice( 1000 ) === 145 && fishPrice( 144000 ) === 7295, 'Water Tug: fish to $100 keep their price, the rest a twentieth over it' );
+	ok( cutPrice( 800 ) === 800 && cutPrice( 1000 ) === 1000 && cutPrice( 1200 ) === 1000 && cutPrice( 10000 ) === 6000 && cutPrice( 240000 ) === 144000, 'fish over $1,000 sell for 40% less, never under $1,000 (before the Water Tug cut)' );
 	ok( TROPHY_VALUE === TIERS.rare.min, 'the trophy line follows the rare band' );
 	ok( TIER_IDS.every( ( t ) => FISH_IDS.some( ( id ) => FISH[ id ].tier === t ) ), 'every tier has fish' );
 	let over60 = 0, rare = 0;
@@ -308,7 +309,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 {
 
 	const giants = FISH_IDS.filter( ( id ) => FISH[ id ].tier === 'giant' );
-	ok( giants.length >= 4 && giants.every( ( id ) => FISH[ id ].value[ 0 ] >= 150000 && FISH[ id ].giantL ), 'four or more giant species worth $150,000+' );
+	ok( giants.length >= 4 && giants.every( ( id ) => FISH[ id ].value[ 0 ] > TIERS.legendary.max && FISH[ id ].giantL ), 'four or more giant species, dearer than any legendary' );
 	ok( giants.every( ( id ) => Math.abs( fishLengthCm( id, FISH[ id ].kg[ 1 ] ) / 100 - FISH[ id ].giantL[ 1 ] ) < 0.3 ), 'giant weights match their lengths' );
 	let rodGiant = 0;
 	for ( const spot of Object.values( spots ) ) for ( let i = 0; i < 3000; i ++ ) {
@@ -322,7 +323,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	const m = new Map();
 	const st = new GameState( { getItem: ( k ) => m.get( k ) ?? null, setItem: ( k, v ) => m.set( k, v ) } );
 	const big = st.addFish( 'leviathan', 20000 );
-	ok( big && st.lastCatch.onDeck && st.sell().total === big.value && big.value >= 150000, 'a landed giant sells like any other fish' );
+	ok( big && st.lastCatch.onDeck && st.sell().total === big.value && big.value >= TIERS.giant.min, 'a landed giant sells like any other fish' );
 
 }
 // ---- Water Wars 1.13: the licensed superyacht ships only sealed, and the game can open it
@@ -356,7 +357,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	const added = [ 'sardine', 'damselfish', 'tomtate', 'ballyhoo', 'sandPerch', 'chub', 'grayTrigger', 'rainbowRunner' ];
 	ok( added.every( ( id ) => FISH[ id ] ) && FISH_IDS.filter( ( id ) => ! FISH[ id ].trawl ).length === 52, 'eight new species (52 on the rod in all)' );
 	const cheap = added.filter( ( id ) => FISH[ id ].tier === 'common' );
-	ok( cheap.length === 6 && cheap.every( ( id ) => FISH[ id ].value[ 1 ] <= 210 && FISH[ id ].value[ 1 ] < FISH.silverside.value[ 0 ] ), 'six of them are common, cheaper than any common fish before' );
+	ok( cheap.length === 6 && cheap.every( ( id ) => FISH[ id ].value[ 1 ] <= 210 && FISH[ id ].value[ 1 ] <= FISH.silverside.value[ 0 ] ), 'six of them are common, no dearer than any common fish before' );
 	ok( TIERS.common.chance === 0.46 && TIERS.rare.chance < 0.2 && Math.abs( TIER_IDS.reduce( ( a, t ) => a + TIERS[ t ].chance, 0 ) - 1 ) < 1e-9, 'common bites are likelier, rare ones less so (the odds still add up)' );
 	ok( fishValue( 'sardine', 0.03 ) === 60, 'the cheapest catch is $60' );
 
@@ -384,7 +385,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	const m = new Map();
 	const st = new GameState( { getItem: ( k ) => m.get( k ) ?? null, setItem: ( k, v ) => m.set( k, v ) } );
 	st.money = 10000000;
-	st.career.rep = 100;
+	st.career.rep = RANKS[ tugOf( 'trawler' ).rank ].rep;
 	st.buy( 'engine' ); st.buy( 'engine' ); st.buy( 'pumps' ); st.buy( 'reel' ); st.buy( 'fishFinder' );
 	const lobster = { engine: st.upgrades.engine, pumps: st.upgrades.pumps, finder: st.stats.finder };
 	st.buyBoat( 'trawler' );
@@ -411,7 +412,8 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 
 	ok( fuelBurn( 1 ) > 0.0265 * 1.15 && fuelBurn( 0.15 ) > 0.003, 'diesel burns about 20% faster than before' );
 	ok( Math.abs( fuelBurn( 1, 2 ) - 2 * fuelBurn( 1 ) ) < 1e-12, 'twice the engine power burns twice the fuel' );
-	ok( 40 / fuelBurn( 1 ) / 60 > 18 && 40 / fuelBurn( 1 ) / 60 < 23, 'the starting tank lasts about 20 minutes flat out' );
+	const tank0 = UPGRADES.fuel.levels[ 0 ].fuelL;
+	ok( tank0 / fuelBurn( 1 ) / 60 > 18 && tank0 / fuelBurn( 1 ) / 60 < 23, 'the starting tank lasts about 20 minutes flat out' );
 
 }
 // ---- Water Wars 1.8.2: boats touch only where their hulls do
@@ -947,7 +949,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	for ( const k of [ 'line', 'reel', 'rod', 'bait', 'chum', 'scuba' ] ) maxed[ k ] = UPGRADES[ k ].levels.length - 1;
 	let gearMaxed = 0;
 	for ( let i = 0; i < 400; i ++ ) if ( rollLoot( 3, maxed, rng ).gear ) gearMaxed ++;
-	ok( a1 < a2 && a2 < a3 && a3 > 50000 && gearMaxed === 0, `chests pay more the further out (${ Math.round( a1 ).toLocaleString() } / ${ Math.round( a2 ).toLocaleString() } / ${ Math.round( a3 ).toLocaleString() } on average), and never offer gear you've maxed` );
+	ok( a1 < a2 && a2 < a3 && a3 > 5000 && a3 < 12000 && gearMaxed === 0, `chests pay more the further out (${ Math.round( a1 ).toLocaleString() } / ${ Math.round( a2 ).toLocaleString() } / ${ Math.round( a3 ).toLocaleString() } on average), and never offer gear you've maxed` );
 	ok( rollLoot( 2, defaultUpgrades(), () => 0.999, MAP_MUL ).cash > LOOT[ 2 ].cash[ 1 ] * 2 && ! rollLoot( 2, defaultUpgrades(), () => 0, MAP_MUL ).map, 'a treasure-map chest pays about three times as much (and holds no further map)' );
 	// air: the gear's rating matters
 	let air = 150, deep = 150;
@@ -1436,9 +1438,9 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 
 		const r = jobRng( seed );
 		const hj = makeJob( 'haul', r ), rj = makeJob( 'rescue', r, { tier: 2 } ), pj = makeJob( 'pilot', r );
-		const rd = Math.hypot( rj.start.x - HARBOUR.x, rj.start.z - HARBOUR.z );
+		const rd = Math.hypot( rj.start.x - HARBOUR.x, rj.start.z - HARBOUR.z ), band = RESCUE_BANDS[ rj.minTier ];
 		good = good && hj.from !== hj.zone && HAUL_BERTHS.includes( hj.from ) && HAUL_BERTHS.includes( hj.zone ) && hj.pay > 0 && hj.timeS > 180
-			&& rj.zone === 'pier' && rj.start.z > HARBOUR.z && rd > 250 && rd < 1260 && rj.pay > 0 && ( rj.trouble !== 'leaking' || rj.start.leakS > rj.timeS )
+			&& rj.zone === 'pier' && rj.start.z > HARBOUR.z && band && rd > band.r0 - 1 && rd < band.r1 + 1 && rj.pay > 0 && ( rj.trouble !== 'leaking' || rj.start.leakS > rj.timeS )
 			&& pj.minTier === 3 && [ pj.from, pj.zone ].sort().join() === 'anchorage,deep' && pj.type === 'freighter';
 
 	}
@@ -1448,11 +1450,11 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	for ( let i = 0; i < 200; i ++ ) {
 
 		const j = makeJob( 'haul', pr );
-		( j.type === 'barge' ? cont : flat ).push( j.pay / ( 2500 + j.dist * 12 ) );
+		( j.type === 'barge' ? cont : flat ).push( j.pay / ( j.cleanS / 60 ) );
 
 	}
 
-	ok( flat.length && cont.length && Math.min( ...cont ) > Math.max( ...flat ) * 1.4, 'loaded container barges pay more than empty deck barges' );
+	ok( flat.length && cont.length && Math.min( ...cont ) > Math.max( ...flat ) * 1.4, 'loaded container barges pay more a minute than empty deck barges' );
 
 	// the career in the save
 	const mem = new Map();
@@ -1502,17 +1504,18 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 
 	// ranks: reputation is the career's experience
 	ok( RANKS.length === 6 && RANKS.every( ( r, i ) => i === 0 || r.rep > RANKS[ i - 1 ].rep ), 'six ranks' );
-	ok( rankOf( 0 ).title === 'Deckhand' && rankOf( 10 ).title === 'Mate' && rankOf( 29 ).index === 1 && Math.abs( rankOf( 20 ).progress - 0.5 ) < 1e-9 && rankOf( 999 ).next === null && rankOf( 999 ).progress === 1, 'ranks by reputation, with the way to the next' );
+	ok( RANKS.map( ( r ) => r.rep ).join() === '0,20,110,250,425,700', 'Water Tug economy pass: ranks at 0, 20, 110, 250, 425 and 700 reputation' );
+	ok( rankOf( 0 ).title === 'Deckhand' && rankOf( 20 ).title === 'Mate' && rankOf( 109 ).index === 1 && Math.abs( rankOf( 65 ).progress - 0.5 ) < 1e-9 && rankOf( 9999 ).next === null && rankOf( 9999 ).progress === 1, 'ranks by reputation, with the way to the next' );
 	ok( tugsOpenedAt( 1 ).join() === 'Coastal Utility' && tugsOpenedAt( 0 ).length === 0, 'a promotion opens the next tug' );
 
 	// the shipyard: the rank, then the money
 	const st = new GameState( null );
 	st.money = 10e6;
 	ok( tugLock( st, 'workboat' ).rank && st.buyBoat( 'workboat' ) === null, 'a Deckhand can\'t buy a Coastal Utility, whatever the money' );
-	st.career.rep = 10;
+	st.career.rep = RANKS[ 1 ].rep;
 	ok( tugLock( st, 'workboat' ).ok && tugLock( st, 'trawler' ).rank && st.buyBoat( 'workboat' ) && st.stats.tier === 2, 'a Mate can: she is in use, rated tier 2' );
 	st.money = 0;
-	st.career.rep = 30;
+	st.career.rep = RANKS[ 2 ].rep;
 	ok( tugLock( st, 'trawler' ).money && ! tugLock( st, 'trawler' ).rank && tugLock( st, 'workboat' ).why === 'Yours' && ! tugLock( st, 'oldboat' ).ok, 'a Skipper still needs the money; an owned tug isn\'t sold twice; the old boats aren\'t for sale' );
 
 	// the job grades: what each tier may take
@@ -1528,7 +1531,7 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 
 	}
 
-	ok( [ ...grades.haul ].sort().join() === 'barge:2,flat:1' && [ ...grades.rescue ].sort().join() === '1,2' && [ ...grades.pilot ].join() === '3' && [ ...grades.salvage ].join() === '4', 'deck barges and near rescues for a skiff, container barges and far rescues for a Coastal Utility, piloting for a Heavy Azimuth, ocean salvage for the Ocean Salvage tug' );
+	ok( [ ...grades.haul ].sort().join() === 'barge:2,barge:3,barge:4,flat:1' && [ ...grades.rescue ].sort().join() === '1,2,3' && [ ...grades.pilot ].join() === '3' && [ ...grades.salvage ].join() === '4', 'deck barges and near rescues for a skiff, container barges and Open Sea rescues for a Coastal Utility, piloting, long hauls and Deep Water rescues for a Heavy Azimuth, ocean salvage and far hauls for the Ocean Salvage tug' );
 	ok( doable, 'a skiff\'s board always has work she is rated for' );
 	ok( salvageOk, 'ocean salvage: a freighter out in the Deep Water, to the outer anchorage, for the best pay (a sinking one lasts past the time allowed)' );
 	ok( JOB_KINDS.every( ( k ) => k in new GameState( null ).career.byKind ), 'the career counts every kind of job' );
@@ -1584,6 +1587,108 @@ ok( Object.keys( defaultUpgrades() ).length === Object.keys( UPGRADES ).length &
 	const zd = turn( 'trawler' ), rd = turn( 'trawler', false ), sk2 = turn( 'lobster' ), os = turn( 'ship' );
 	ok( zd.turned > rd.turned * 2.5 && zd.turned > sk2.turned && zd.moved < sk2.moved, `the Z-drive turns nearly on the spot: ${ zd.turned.toFixed( 0 ) }° in 12 s over ${ zd.moved.toFixed( 0 ) } m (on a rudder ${ rd.turned.toFixed( 0 ) }°; the skiff ${ sk2.turned.toFixed( 0 ) }° over ${ sk2.moved.toFixed( 0 ) } m)` );
 	ok( zd.turned < 400 && os.turned > 60 && os.turned < sk2.turned, `nothing spins like a top, and the big tug still answers her wheel (${ os.turned.toFixed( 0 ) }°)` );
+
+}
+// ---- Water Tug: the economy pass (pay by the minute and the grade, fuel that matters, failure that costs, the best refits for the top ranks)
+{
+
+	// the pay: each grade's rate a clean minute (times the difficulty), the same whatever the kind of job
+	let parity = true, lateOk = true, outOk = true;
+	const bestBy = [ null, {}, {}, {}, {} ];
+	for ( let tier = 1; tier <= 4; tier ++ ) for ( let seed = 1; seed <= 200; seed ++ ) {
+
+		let best = null;
+		for ( const j of makeOffers( jobRng( seed * 7 + tier ), { tier } ) ) {
+
+			const rate = j.pay / ( j.cleanS / 60 ) / GRADE_RATE[ j.minTier ];
+			parity = parity && rate > 0.97 && rate < 1.23;
+			const t = jobTime( j );
+			lateOk = lateOk && j.timeS > ( j.kind === 'rescue' || j.kind === 'salvage' ? t.total : t.tow + t.berth ) * 1.5;
+			outOk = outOk && ( j.kind === 'rescue' || j.kind === 'salvage' ? t.out > 0 : true );
+			if ( j.minTier <= tier && ( ! best || j.pay / j.cleanS > best.pay / best.cleanS ) ) best = j;
+
+		}
+
+		bestBy[ tier ][ best.kind ] = ( bestBy[ tier ][ best.kind ] || 0 ) + 1;
+
+	}
+
+	ok( parity, 'every job pays its grade\'s rate a clean minute ($700 / $1,150 / $1,700 / $2,100), up to a fifth more for a hard one' );
+	ok( GRADE_RATE.every( ( r, i ) => i < 2 || r > GRADE_RATE[ i - 1 ] ), 'each grade pays more a minute than the one below' );
+	ok( lateOk && outOk, 'the clock: half as long again as a clean run; for a rescue or salvage it counts the run out there too' );
+	ok( [ 1, 2, 3, 4 ].every( ( t ) => Object.keys( bestBy[ t ] ).length >= 2 ), `no one job is always the best on a board: ${ bestBy.slice( 1 ).map( ( b ) => JSON.stringify( b ) ).join( ' | ' ) }` );
+	ok( Math.abs( towSpeed( 1, 'flat' ) - 8.9 * 0.5144 * 0.85 ) < 1e-9 && towSpeed( 4, 'freighter' ) > towSpeed( 3, 'freighter' ) && towSpeed( 2, 'barge' ) > towSpeed( 1, 'barge' ), 'tow speeds: each tier tows faster' );
+
+	// fuel: about a tenth of the pay for a tug on work of her own grade; a big tug on a small job burns more of it
+	const share = ( tier, grade ) => {
+
+		const pw = applyBoat( gearStats( defaultUpgrades() ), TUG_TIERS[ tier - 1 ] ).power;
+		const r = jobRng( 11 ), out = [];
+		for ( let i = 0; i < 300 && out.length < 40; i ++ ) {
+
+			for ( const j of makeOffers( r, { tier } ) ) if ( j.minTier === grade ) out.push( fuelBurn( 0.8, pw ) * j.cleanS * FUEL_PRICE / j.pay );
+
+		}
+
+		return out.reduce( ( a, b ) => a + b, 0 ) / out.length;
+
+	};
+	const own = [ 1, 2, 3, 4 ].map( ( t ) => share( t, t ) );
+	ok( own.every( ( f ) => f > 0.08 && f < 0.16 ), `fuel is about a tenth of the pay at her own grade: ${ own.map( ( f ) => ( f * 100 ).toFixed( 1 ) + '%' ).join( ' / ' ) }` );
+	ok( share( 4, 1 ) > own[ 3 ] * 2, 'the Ocean Salvage tug on a deck barge burns a good part of the pay' );
+
+	// the far stations: Midway out on the Open Sea, three more across the Deep Water
+	ok( LONG_BERTHS.every( ( id ) => DOCK_ZONES[ id ] && dangerZoneAt( DOCK_ZONES[ id ].x, DOCK_ZONES[ id ].z ).tier === 2 ) && FAR_BERTHS.length === 3 && FAR_BERTHS.every( ( id ) => DOCK_ZONES[ id ] && dangerZoneAt( DOCK_ZONES[ id ].x, DOCK_ZONES[ id ].z ).tier === 3 ), 'Midway on the Open Sea; Southern Cross, Eastmost and Westmost in the Deep Water' );
+	const longs = [];
+	for ( let seed = 1; seed <= 200; seed ++ ) longs.push( makeJob( 'haul', jobRng( seed ), { tier: 4 } ) );
+	ok( longs.some( ( j ) => j.route === 'long' && j.minTier === 3 ) && longs.some( ( j ) => j.route === 'far' && j.minTier === 4 ) && longs.filter( ( j ) => j.route === 'long' || j.route === 'far' ).every( ( j ) => [ j.from, j.zone ].some( ( id ) => [ ...LONG_BERTHS, ...FAR_BERTHS ].includes( id ) ) && j.title.startsWith( 'Long haul' ) ), 'long hauls (a Heavy Azimuth) and far hauls (the Ocean Salvage tug) run to and from the outer stations' );
+
+	// failure costs: a fee to the owner and reputation
+	const fj = { pay: 10000, rep: 8 };
+	ok( failCost( fj ).fee === 1500 && failCost( fj ).rep === 4 && failCost( fj, true ).fee === 2500 && failCost( fj, true ).rep === 8, 'giving a job up: 15% of the pay and half its reputation; losing her: 25% and all of it' );
+	ok( failCost( { pay: 1000, rep: 1 } ).rep === 2 && failCost( { pay: 1000, rep: 1 }, true ).rep === 3, 'never less than 2 (given up) or 3 (lost) reputation' );
+	const fs = new GameState( null );
+	fs.money = 1000;
+	fs.career.rep = 10;
+	ok( fs.jobFailed( 4, 1500 ) === 1000 && fs.money === 0 && fs.career.rep === 6 && fs.career.failed === 1, 'the fee takes what money there is, never below none' );
+
+	// the tow-in: a flat fee by the tug's tier, not a fifth of the money
+	const { TOW_IN_FEE } = await import( '../src/game/tug/TugOps.js' );
+	ok( TOW_IN_FEE.length === 5 && TOW_IN_FEE.every( ( f, i ) => i < 2 || f > TOW_IN_FEE[ i - 1 ] ) && TOW_IN_FEE[ 4 ] <= 15000, 'a tow home costs a flat fee that rises with the tug ($2,000 to $15,000)' );
+	ok( ! /money \* 0\.2|0\.2 \* s\.money/.test( readFileSync( new URL( '../src/game/tug/TugOps.js', import.meta.url ), 'utf8' ) ), 'no longer a fifth of the money' );
+
+	// the top two ranks open the best refits
+	ok( [ 'engine', 'winch', 'armor', 'fuel', 'pumps' ].every( ( k ) => { const l = UPGRADES[ k ].levels; return l[ l.length - 2 ].rank === 4 && l[ l.length - 1 ].rank === 5 && l.slice( 0, - 2 ).every( ( x ) => ! x.rank ); } ), 'the top two levels of every refit need a Harbour Pilot and a Salvage Master' );
+	ok( refitsOpenedAt( 4 ).length === 5 && refitsOpenedAt( 5 ).length === 5 && refitsOpenedAt( 3 ).length === 0 && refitsOpenedAt( 0 ).length === 0, 'Harbour Pilot opens five refits, Salvage Master five more' );
+	const rs = new GameState( null );
+	rs.money = 10e6;
+	rs.career.rep = RANKS[ 3 ].rep;
+	for ( let i = 0; i < 4; i ++ ) rs.buy( 'engine' );
+	const atTop = rs.upgrades.engine, lock = refitLock( rs, 'engine', UPGRADES.engine.levels[ atTop + 1 ] );
+	ok( atTop === UPGRADES.engine.levels.length - 3 && lock.rank && /Harbour Pilot/.test( lock.why ) && rs.buy( 'engine' ) === null, 'a Tug Master can fit all but the best two engines: the next one needs a Harbour Pilot' );
+	rs.career.rep = RANKS[ 4 ].rep;
+	ok( rs.buy( 'engine' ) && refitLock( rs, 'engine', UPGRADES.engine.levels[ rs.upgrades.engine + 1 ] ).rank && rs.buy( 'engine' ) === null, 'a Harbour Pilot fits the next; the best needs a Salvage Master' );
+	rs.career.rep = RANKS[ 5 ].rep;
+	ok( rs.buy( 'engine' ) && ! refitLock( rs, 'engine', null ).ok && rs.upgrades.engine === UPGRADES.engine.levels.length - 1, 'a Salvage Master fits the best' );
+
+	// a save from before the economy pass: the same rank, three times the fuel, migrated once
+	ok( carryRep( 0 ) === 0 && carryRep( 10 ) === RANKS[ 1 ].rep && carryRep( 30 ) === RANKS[ 2 ].rep && carryRep( 160 ) === RANKS[ 5 ].rep && carryRep( 20 ) === 65, 'old reputation onto the new ranks' );
+	let sameRank = true;
+	const OLD = [ 0, 10, 30, 60, 100, 160 ];
+	for ( let o = 0; o <= 400; o ++ ) sameRank = sameRank && rankOf( carryRep( o ) ).index === OLD.filter( ( r ) => o >= r ).length - 1 && ( o === 0 || carryRep( o ) >= carryRep( o - 1 ) );
+	ok( sameRank, 'every old reputation keeps its rank, in order' );
+	const mm = new Map();
+	const ms = { getItem: ( k ) => mm.get( k ) ?? null, setItem: ( k, v ) => mm.set( k, v ) };
+	mm.set( 'watertug.save.v1', JSON.stringify( { v: 1, money: 500, fuel: 30, career: { rep: 30, jobs: 9, failed: 0, jobPay: 50000, byKind: { haul: 9 } } } ) );
+	const mg = new GameState( ms );
+	ok( mg.load() && mg.fuel === 90 && mg.career.rep === RANKS[ 2 ].rep && rankOf( mg.career.rep ).title === 'Skipper' && mg.career.jobs === 9, 'an old save: three times the fuel, and a Skipper stays a Skipper' );
+	mg.save();
+	const mg2 = new GameState( ms );
+	ok( mg2.load() && mg2.fuel === 90 && mg2.career.rep === RANKS[ 2 ].rep && JSON.parse( mm.get( 'watertug.save.v1' ) ).econ === 2, 'and only once: saved again, it loads the same' );
+
+	// fish and treasure: a side line beside the towing
+	ok( TIERS.legendary.max < 8000 && TIERS.common.max <= 150 && FISH_IDS.every( ( id ) => FISH[ id ].value[ 1 ] < 20000 ), 'the best fish sells for under $8,000' );
+	ok( LOOT[ 3 ].cash[ 1 ] <= 12000 && LOOT[ 1 ].cash[ 1 ] <= 500, 'a deep wreck\'s chest holds at most $12,000' );
 
 }
 console.log( `value check ${ value }` );

@@ -2,10 +2,10 @@ import { Mesh, Vector3 } from '../../engine/index.js';
 import { prepare, mergePrepared, box, cylinder, sphere, mat4 } from '../../world/boat/GeoKit.js';
 import { createPropMaterial } from '../GameMaterials.js';
 import * as U from '../Units.js';
-import { DOCK_ZONES, HOLD_S, KIND_NAMES, dolphinsOf, zoneCheck, jobPay, jobRep, makeOffers, rng, toZone } from './Jobs.js';
+import { DOCK_ZONES, HOLD_S, KIND_NAMES, OUT_THERE, dolphinsOf, zoneCheck, jobPay, jobRep, makeOffers, rng, toZone, failCost } from './Jobs.js';
 import { VESSEL_TYPES } from './VesselTypes.js';
 import { tierName } from '../BoatCatalog.js';
-import { rankOf, tugsOpenedAt } from './Career.js';
+import { rankOf, tugsOpenedAt, refitsOpenedAt } from './Career.js';
 
 // Water Tug, Phase 2: the job board and the job in hand. game.jobs is this object.
 //
@@ -66,7 +66,6 @@ const CSS = /* css */`
 `;
 
 // out on the water, far from any berth: the clock runs from the start, and the marker finds her
-const OUT_THERE = new Set( [ 'rescue', 'salvage' ] );
 
 const h = ( tag, cls, html ) => {
 
@@ -151,12 +150,12 @@ export class JobBoard {
 
 	}
 
-	// give the job up: she is taken off your hands, and your reputation suffers
+	// give the job up: she is taken off your hands, for a cancellation fee, and your reputation suffers
 	abandon() {
 
 		const job = this.active;
 		if ( ! job ) return;
-		this.fail( 'You gave the job up', 2 );
+		this.fail( 'You gave the job up', failCost( job, false ) );
 
 	}
 
@@ -210,7 +209,7 @@ export class JobBoard {
 	onFounder( v ) {
 
 		const job = this.active;
-		if ( job && job.vessel === v ) this.fail( `${ v.name } sank`, 3 );
+		if ( job && job.vessel === v ) this.fail( `${ v.name } sank`, failCost( job, true ) );
 
 	}
 
@@ -249,8 +248,9 @@ export class JobBoard {
 		// a promotion: the new rank, and the tug it opens at the shipyard
 		if ( now.index > was ) {
 
-			const opened = tugsOpenedAt( now.index );
-			game.toast( `Promoted to ${ now.title }!${ opened.length ? ` The ${ opened.join( ' and the ' ) } is for sale at the Shipyard (U).` : '' }`, 6500 );
+			const opened = tugsOpenedAt( now.index ), refits = refitsOpenedAt( now.index );
+			const news = opened.length ? ` The ${ opened.join( ' and the ' ) } is for sale at the Shipyard (U).` : refits.length ? ` ${ refits.length } new refits are open on the Refit tab (U): ${ refits.slice( 0, 2 ).map( ( f ) => f.label.toLowerCase() ).join( ', ' ) } and more.` : '';
+			game.toast( `Promoted to ${ now.title }!${ news }`, 6500 );
 
 		}
 
@@ -259,12 +259,13 @@ export class JobBoard {
 
 	}
 
-	fail( why, repLoss ) {
+	// cost: { fee, rep } (Jobs.failCost)
+	fail( why, cost ) {
 
 		const job = this.active, game = this.game;
-		game.state.jobFailed( repLoss );
-		game.toast( `Job failed: ${ why } · −${ repLoss } reputation`, 4200 );
-		this.finished = { job, ok: false, why, rep: - repLoss, t: 7 };
+		const paid = game.state.jobFailed( cost.rep, cost.fee );
+		game.toast( `Job failed: ${ why } · ${ paid > 0 ? `$${ paid.toLocaleString() } to the owner · ` : '' }−${ cost.rep } reputation`, 4600 );
+		this.finished = { job, ok: false, why, rep: - cost.rep, fee: paid, t: 7 };
 		this.end( job );
 
 	}
@@ -478,8 +479,8 @@ export class JobBoard {
 			this.card.classList.remove( 'is-holding' );
 			this.set( E.kind, 'k', fin.ok ? 'Delivered' : 'Job failed' );
 			this.set( E.title, 't', fin.job.title );
-			this.set( E.todo, 'd', fin.ok ? `Paid $${ fin.pay.toLocaleString() } · +${ fin.rep } reputation` : `${ fin.why } · ${ fin.rep } reputation` );
-			this.set( E.hint, 'h', fin.rank ? `Promoted to ${ fin.rank }! New tugs and jobs at harbour services (U)` : 'New jobs at harbour services (U)' );
+			this.set( E.todo, 'd', fin.ok ? `Paid $${ fin.pay.toLocaleString() } · +${ fin.rep } reputation` : `${ fin.why } · ${ fin.fee ? `$${ fin.fee.toLocaleString() } to the owner · ` : '' }${ fin.rep } reputation` );
+			this.set( E.hint, 'h', fin.rank ? `Promoted to ${ fin.rank }! See what it opens at harbour services (U)` : 'New jobs at harbour services (U)' );
 			this.set( E.pay, 'p', '' );
 			this.set( E.time, 'm', '' );
 			return;
@@ -609,7 +610,7 @@ export class JobBoard {
 export function offerLine( job ) {
 
 	const zone = DOCK_ZONES[ job.zone ], type = VESSEL_TYPES[ job.type ];
-	const where = job.kind === 'rescue' ? `${ farText( job.dist ) } out, band ${ job.tier } → ${ zone.name }`
+	const where = job.kind === 'rescue' ? `${ farText( job.dist ) } out in ${ job.where || `band ${ job.tier }` } → ${ zone.name }`
 		: job.kind === 'salvage' ? `the Deep Water → ${ zone.name }, ${ farText( job.dist ) }`
 			: `${ job.fromName } → ${ zone.name } · ${ farText( job.dist ) }`;
 	return `${ type.label }, ${ Math.round( type.mass / 1000 ) } t · ${ where } · ${ clock( job.timeS ) }`;

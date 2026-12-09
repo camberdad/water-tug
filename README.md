@@ -29,11 +29,17 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
 - **Take a job.** Press `U` at harbour services (alongside the pier, at the dock kiosk or at any sea station):
   the **Jobs** tab has four offers, one of each kind, with new ones every 5 minutes and after each job. Each job
   is rated for a tug: an offer your tug is too small for says which one it needs.
+  - **The pay** is by the minute a clean run takes (out to her, making fast, the tow, laying her in the berth),
+    at a rate for the job's grade: about $700 a minute for a skiff's work, $1,150 for a Coastal Utility's, $1,700
+    for a Heavy Azimuth's and $2,100 for the Ocean Salvage tug's. A heavy tow, a long way or a hard job (aground,
+    sinking, inbound to the deepwater berth) pays more. The clock gives you half as long again as a clean run.
   - **Barge hauling:** a moored barge from the barge berth or a sea station to another. Container barges pay more
-    and need a Coastal Utility.
+    and need a Coastal Utility. **Long hauls** run a container barge out to Midway, on the Open Sea (a Heavy
+    Azimuth), and the furthest to Southern Cross, Eastmost and Westmost, across the Deep Water (the Ocean Salvage
+    tug).
   - **Rescue and salvage:** a boat adrift, aground (pull her off first) or leaking (she founders on a timer), out
-    on the water. Bring her to the pier berth. The clock starts when you take it. The ones further out need a
-    Coastal Utility.
+    on the water. Bring her to the pier berth. The clock starts when you take it. Those on the Open Sea need a
+    Coastal Utility, those in the Deep Water a Heavy Azimuth.
   - **Harbour piloting** (a Heavy Azimuth): bring a freighter from the outer anchorage into the deepwater berth
     between the dolphins, or take one out.
   - **Ocean salvage** (an Ocean Salvage tug): a dead freighter 1.5 to 2 km out in the Deep Water, drifting or
@@ -53,7 +59,9 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   with it, and hold her there for 4 seconds. She moors and you're paid.
   - Every knock she takes comes off the pay (1% of her integrity costs 2.5%), and so does lateness (20% a minute,
     never below 40%).
-  - Reputation rises with each job (less if she's battered or late) and falls if you give one up or she founders.
+  - Reputation rises with each job (less if she's battered or late).
+  - **Failing costs.** Give a job up and you pay the owner 15% of its pay and lose half its reputation; lose her
+    (she founders) and it's 25% and all of it.
 - **The line is a real hawser.** It stretches and hangs slack, and the HUD shows its strain against its breaking
   load.
   - **Take up the strain gently.** A slack line snatched taut at speed takes a shock, and past its breaking load it
@@ -63,28 +71,33 @@ You need a browser with WebGPU (recent Chrome or Edge). The first load compiles 
   - A short line is stiff; a long one is springy and forgiving.
 - **Knocks.** Hull-on-hull contact past a gentle bump (a firmer one on your fendered bow) dents your tug and the
   vessel, and so do the dock and the seabed. A holed vessel leaks, founders and sinks. Your tug's pumps patch
-  her up after a while without a knock. Repairs are a harbour service (`U`). If your tug's hull runs out, the yard
-  tows her in, for a fifth of your money.
-- **Diesel** costs money: mind the gauge. Fill up at harbour services. A bigger tug burns more, and her bigger
-  hull has more points to repair.
+  her up after a while without a knock. Repairs are a harbour service (`U`, $25 a hull point). If your tug's hull
+  runs out, the yard tows her in for a flat fee: $2,000 for a skiff, up to $15,000 for the Ocean Salvage tug.
+- **Diesel** costs money: about a tenth of a job's pay, in a tug sized for the job. Mind the gauge and fill up at
+  harbour services. A bigger tug burns more (a big tug on a small job eats much of the pay), and her bigger hull
+  has more points to repair.
 - **On the side:** fishing from the beach, the pier or the boat (`R`), stern rods, the trawl net (not while
-  towing) and treasure diving on the sunken wrecks are still here from Water Wars.
-- **Your career.** Reputation is your experience. It sets your rank: Deckhand, Mate (10), Skipper (30), Tug
-  Master (60), Harbour Pilot (100), Salvage Master (160). A promotion is announced when you deliver, and the
-  harbour services' **Career** tab shows your rank, the bar to the next and your jobs by kind.
+  towing) and treasure diving on the sunken wrecks are still here from Water Wars. They pay far less than they
+  did there (the best fish sells for about $7,000): the money is in the towing.
+- **Your career.** Reputation is your experience. It sets your rank: Deckhand, Mate (20), Skipper (110), Tug
+  Master (250), Harbour Pilot (425), Salvage Master (700). A job pays about 0.6 reputation a clean minute, more
+  for a hard one. The first four ranks open the tugs; Harbour Pilot and Salvage Master open the best refits. A
+  promotion is announced when you deliver, and the harbour services' **Career** tab shows your rank, the bar to
+  the next, what it opens and your jobs by kind. Played well, the top rank is about 16 hours away.
 - **The Shipyard** (harbour services, `U`). Four tugs, each opened by a rank and then bought:
 
   | Tug | Price | Rank | Bollard pull | Rated for |
   |---|---|---|---|---|
-  | Harbor Skiff | yours at the start | Deckhand | 2.7 t | deck barges, rescues near the harbour |
-  | Coastal Utility | $40,000 | Mate | 6.1 t | container barges, rescues further out |
-  | Heavy Azimuth | $150,000 | Skipper | 13 t | harbour piloting |
-  | Ocean Salvage | $400,000 | Tug Master | 24 t | ocean salvage |
+  | Harbor Skiff | yours at the start | Deckhand | 2.7 t | deck barges, Coastal Waters rescues |
+  | Coastal Utility | $40,000 | Mate | 6.1 t | container barges, Open Sea rescues |
+  | Heavy Azimuth | $150,000 | Skipper | 13 t | harbour piloting, long hauls to Midway, Deep Water rescues |
+  | Ocean Salvage | $400,000 | Tug Master | 24 t | ocean salvage, far hauls |
 
   A bigger tug is heavier and slower to turn, and burns more diesel. The Heavy Azimuth has a **Z-drive**: the
   wheel swings her propeller, so with some throttle she turns nearly on the spot, ahead or astern, and backs nearly as
   hard as she pulls.
-- **Refit** (harbour services, `U`): each tug's own upgrades.
+- **Refit** (harbour services, `U`): each tug's own upgrades. The best two levels of each need a Harbour Pilot
+  and a Salvage Master.
   - **Engine power:** more bollard pull and a faster prop.
   - **Winch cable:** a stronger towline (up to 3.2 times the breaking load). Fit it before a bigger engine.
   - **Hull armour:** more hull points.
@@ -139,8 +152,8 @@ to the home screen, with a button that saves your progress and installs it. The 
 |---|---|
 | `src/game/tug/TowPhysics.js` | Towing physics, pure: `TowlineModel` (an elastic, damped hawser that goes slack, stalls the winch and parts past its breaking load) and `Hull2D` (a towed hull: resistance, lateral strips, the Munk moment, added mass, wind, moorings, grounding) |
 | `src/game/tug/Towing.js` | The towing game: the jobs' vessels, the towline and bow line coupled into the tug's 120 Hz substeps, hull contacts and knock damage (the fendered bow), hitching (`G`), the winch (`Q` / `Z`), the snap |
-| `src/game/tug/Jobs.js` | The jobs, pure: dock zones, the delivery test, pay and reputation, the seeded offers, the tug tier each job needs |
-| `src/game/tug/Career.js` | The career, pure: the ranks, your rank for a reputation, which tugs the shipyard will sell you |
+| `src/game/tug/Jobs.js` | The jobs, pure: dock zones, the delivery test, pay by the clean minute and the grade, reputation, the clock, failure costs, the seeded offers, the tug tier each job needs |
+| `src/game/tug/Career.js` | The career, pure: the ranks, your rank for a reputation, which tugs the shipyard will sell you, which refits a rank opens |
 | `src/game/tug/JobBoard.js` | The job board (`game.jobs`): offers, the active job and its vessel, the hold timer, the job card, the waypoint, zone buoys and the deepwater berth's dolphins |
 | `src/game/tug/Vessel.js`, `VesselTypes.js` | The vessels: barges (procedural), the freighter and the disabled boats (repainted boat models), their wave pose, integrity, leaking and sinking |
 | `src/game/tug/Towline.js` | The rope as drawn: hanging, taut, and whipping back when it parts |

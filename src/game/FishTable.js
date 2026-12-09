@@ -124,6 +124,21 @@ for ( const t of Object.values( TIERS ) ) {
 
 for ( const f of Object.values( FISH ) ) f.value = f.value.map( cutPrice );
 
+// Water Tug's economy pass: fishing is a side line beside the towing. At Water Wars' prices a fish a minute at the
+// pier came to ~$270,000 an hour and one out in the Deep Water to ~$900,000, more than any tug's work. A price up
+// to $100 stays (the small fish keep their spread); everything over it is cut to a twentieth (after the cut
+// above), so the best fish is worth ~$7,300: about $17,000 an hour at the pier, $47,000 out deep
+export const FISH_PRICE = 0.05;
+export const fishPrice = ( v ) => v <= 100 ? v : Math.round( ( 100 + ( v - 100 ) * FISH_PRICE ) / 5 ) * 5;
+for ( const t of Object.values( TIERS ) ) {
+
+	t.min = fishPrice( t.min );
+	t.max = fishPrice( t.max );
+
+}
+
+for ( const f of Object.values( FISH ) ) f.value = f.value.map( fishPrice );
+
 // $ value of a fish: from the species' smallest to its biggest along its value band, rounded to $5
 export function fishValue( id, kg ) {
 

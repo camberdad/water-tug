@@ -51,7 +51,7 @@ export const BOATS = {
 	},
 	trawler: {
 		name: 'Heavy Azimuth', price: 150000, model: 'trawler',
-		blurb: 'A stout steel hull on twin Z-drives: her thrusters swing with the wheel, so she turns nearly on the spot and backs almost as hard as she pulls. Thick plating, a heavy line. Ships into their berths.',
+		blurb: 'A stout steel hull on twin Z-drives: her thrusters swing with the wheel, so she turns nearly on the spot and backs almost as hard as she pulls. Thick plating, a heavy line. Ships into their berths, and the long hauls to Midway.',
 		hullMul: 1.7, speedMul: 1, holdKg: 220, fuelMul: 2.4, rudderMul: 1.5,
 		tug: { tier: 3, rank: 2, pull: 130, pitch: 8.5, line: 3, mass: 5, yaw: 11.6, burn: 2.4, azimuth: true, speedKn: 16 },
 		up: 'y', fwd: 'x', length: 12.5, beam: 4.6, draft: 1.1,
@@ -98,7 +98,7 @@ export const BOATS = {
 	},
 	ship: {
 		name: 'Ocean Salvage', price: 400000, model: 'ship',
-		blurb: 'A deep-sea salvage tug: a fortress of a hull, huge pull, a hawser that holds a ship, and the tanks to go far out. Dead ships from the deep water.',
+		blurb: 'A deep-sea salvage tug: a fortress of a hull, huge pull, a hawser that holds a ship, and the tanks to go far out. Dead ships from the Deep Water, and the far hauls.',
 		hullMul: 2.8, speedMul: 1, holdKg: 700, fuelMul: 3.5,
 		tug: { tier: 4, rank: 3, pull: 240, pitch: 9.5, line: 5, mass: 9, yaw: 12, burn: 3.2, speedKn: 18 },
 		// sits deep: its working deck is a little under the waterline (the hull keeps the sea out)

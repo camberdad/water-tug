@@ -1,7 +1,8 @@
 // Gear and upgrade data for Water Wars. Everything the game reads goes through
 // gearStats( state.upgrades ), so buying a level is just state.upgrades[ key ]++ and the stats follow.
 //
-// Each track: levels[ 0 ] is what you start with; cost is the price of that level (0 for the first).
+// Each track: levels[ 0 ] is what you start with; cost is the price of that level (0 for the first); rank (Water
+// Tug, the refit's best levels) is the rank it needs (Career.js RANKS index).
 // `cat` groups the tracks into the shop's tabs: 'boat' (the Refit tab), 'fishing', 'diving'. (Water Tug: the Water
 // Wars weapons, the harpoon and the salvage gear for plunder are gone; Phase 3 made the boat tab the tug's refit.)
 export const UPGRADES = {
@@ -86,22 +87,23 @@ export const UPGRADES = {
 	// ---------------------------------------------------------------- the tug's refit (Water Tug, Phase 3)
 	// fitted to each tug separately (BOAT_TRACKS): Engine Power, Winch Cable Strength, Hull Armour, Fuel Capacity,
 	// and damage control. speedMul: x power (BoatCatalog.applyBoat: the bollard pull, a little top speed);
-	// lineMul: x the hawser's breaking load (on top of the tug's own rating)
+	// lineMul: x the hawser's breaking load (on top of the tug's own rating). The economy pass: the second-best
+	// level of each track needs the rank of Harbour Pilot, the best one Salvage Master, so the last two ranks open something
 	engine: { cat: 'boat', name: 'Engine power', levels: [
 		{ cost: 0, label: 'Tired diesel', speedMul: 1 },
 		{ cost: 2000, label: 'Rebuilt diesel', speedMul: 1.15 },
 		{ cost: 5000, label: 'Turbo diesel', speedMul: 1.3 },
 		{ cost: 12000, label: 'Twin turbo diesels', speedMul: 1.5 },
 		{ cost: 30000, label: 'High-output diesels', speedMul: 1.75 },
-		{ cost: 80000, label: 'Diesel-electric hybrid', speedMul: 2.0 },
-		{ cost: 200000, label: 'Twin power packs', speedMul: 2.25 },
+		{ cost: 80000, label: 'Diesel-electric hybrid', speedMul: 2.0, rank: 4 },
+		{ cost: 200000, label: 'Twin power packs', speedMul: 2.25, rank: 5 },
 	] },
 	winch: { cat: 'boat', name: 'Winch cable', levels: [
 		{ cost: 0, label: 'Manila hawser', lineMul: 1 },
 		{ cost: 3000, label: 'Polyester hawser', lineMul: 1.35 },
 		{ cost: 12000, label: 'Nylon hawser', lineMul: 1.8 },
-		{ cost: 40000, label: 'Steel wire towline', lineMul: 2.4 },
-		{ cost: 110000, label: 'Dyneema hawser', lineMul: 3.2 },
+		{ cost: 40000, label: 'Steel wire towline', lineMul: 2.4, rank: 4 },
+		{ cost: 110000, label: 'Dyneema hawser', lineMul: 3.2, rank: 5 },
 	] },
 	armor: { cat: 'boat', name: 'Hull armour', levels: [
 		{ cost: 0, label: 'Standard plating', hullHP: 100 },
@@ -109,24 +111,24 @@ export const UPGRADES = {
 		{ cost: 4000, label: 'Steel bow plates', hullHP: 250 },
 		{ cost: 10000, label: 'Full steel cladding', hullHP: 400 },
 		{ cost: 25000, label: 'Ice-class plating', hullHP: 650 },
-		{ cost: 60000, label: 'Reinforced double hull', hullHP: 1000 },
-		{ cost: 150000, label: 'Salvage-grade hull', hullHP: 1600 },
+		{ cost: 60000, label: 'Reinforced double hull', hullHP: 1000, rank: 4 },
+		{ cost: 150000, label: 'Salvage-grade hull', hullHP: 1600, rank: 5 },
 	] },
 	fuel: { cat: 'boat', name: 'Fuel capacity', levels: [
-		{ cost: 0, label: 'Stock tank', fuelL: 40 },
-		{ cost: 1000, label: 'Day tank', fuelL: 80 },
-		{ cost: 2500, label: 'Twin tanks', fuelL: 150 },
-		{ cost: 6000, label: 'Long-range tanks', fuelL: 300 },
-		{ cost: 15000, label: 'Expedition tanks', fuelL: 600 },
-		{ cost: 40000, label: 'Ocean-going tanks', fuelL: 1200 },
+		{ cost: 0, label: 'Stock tank', fuelL: 120 },
+		{ cost: 1000, label: 'Day tank', fuelL: 240 },
+		{ cost: 2500, label: 'Twin tanks', fuelL: 450 },
+		{ cost: 6000, label: 'Long-range tanks', fuelL: 900 },
+		{ cost: 15000, label: 'Expedition tanks', fuelL: 1800, rank: 4 },
+		{ cost: 40000, label: 'Ocean-going tanks', fuelL: 3600, rank: 5 },
 	] },
 	pumps: { cat: 'boat', name: 'Damage control', levels: [
 		{ cost: 0, label: 'A bucket', repairHPs: 0 },
 		{ cost: 2500, label: 'Bilge pump and patch kit (slow self-repair)', repairHPs: 0.6 },
 		{ cost: 7000, label: 'Damage-control crew (self-repair)', repairHPs: 1.6 },
 		{ cost: 18000, label: 'Sealed compartments (fast self-repair)', repairHPs: 3.5 },
-		{ cost: 50000, label: 'Repair drones (rapid self-repair)', repairHPs: 7 },
-		{ cost: 120000, label: 'Self-sealing hull', repairHPs: 14 },
+		{ cost: 50000, label: 'Repair drones (rapid self-repair)', repairHPs: 7, rank: 4 },
+		{ cost: 120000, label: 'Self-sealing hull', repairHPs: 14, rank: 5 },
 	] },
 	// the fish hold is fitted to the boat too, but it's fishing gear: the Fishing tab
 	hold: { cat: 'fishing', name: 'Fish hold', levels: [
@@ -146,13 +148,14 @@ export const CATEGORIES = [
 ];
 
 export const FUEL_PRICE = 20; // $ per litre of diesel (Water Wars 1.6: was $1.50)
-export const REPAIR_PRICE = 2; // $ per hull point
+export const REPAIR_PRICE = 25; // $ per hull point (Water Tug's economy pass: was $2, a knock now costs something)
 // litres per second at the helm: idle plus a lot more at full rpm, times the engine's power (more
-// power burns more: engine upgrades and faster boats). Water Wars 1.8.3: ~20% thirstier; the starting
-// 40 L tank lasts ~20 min flat out
+// power burns more: engine upgrades and bigger tugs). Water Wars 1.8.3: ~20% thirstier. Water Tug's economy pass:
+// three times the burn and three times the tanks, so diesel is about a tenth of a job's pay and the stock tank
+// still lasts ~20 min flat out
 export function fuelBurn( rpm, power = 1 ) {
 
-	return ( 0.003 + 0.029 * rpm * rpm ) * power;
+	return ( 0.009 + 0.087 * rpm * rpm ) * power;
 
 }
 
@@ -188,7 +191,7 @@ export function gearStats( upgrades ) {
 
 		const lv = UPGRADES[ k ].levels;
 		const i = Math.max( 0, Math.min( lv.length - 1, upgrades[ k ] | 0 ) );
-		for ( const [ key, v ] of Object.entries( lv[ i ] ) ) if ( key !== 'cost' && key !== 'label' ) s[ key ] = v;
+		for ( const [ key, v ] of Object.entries( lv[ i ] ) ) if ( key !== 'cost' && key !== 'label' && key !== 'rank' ) s[ key ] = v;
 
 	}
 

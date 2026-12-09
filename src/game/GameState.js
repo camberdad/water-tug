@@ -1,7 +1,11 @@
 import { FISH, fishValue, fishLengthCm, TROPHY_VALUE } from './FishTable.js';
 import { defaultUpgrades, gearStats, nextLevel, UPGRADES, FUEL_PRICE, REPAIR_PRICE, BOAT_TRACKS } from './Gear.js';
 import { BOATS, applyBoat } from './BoatCatalog.js';
-import { tugLock } from './tug/Career.js';
+import { tugLock, refitLock, carryRep } from './tug/Career.js';
+
+// the economy pass (Water Tug): a save without it has its fuel on the old, smaller tanks and its reputation on the
+// old ranks (fromJSON carries both over)
+const ECON = 2;
 
 const SAVE_KEY = 'watertug.save.v1';
 
@@ -206,7 +210,7 @@ export class GameState {
 
 		if ( ! UPGRADES[ key ] ) return null;
 		const next = nextLevel( this.upgrades, key );
-		if ( ! next || next.cost > this.money ) return null;
+		if ( ! next || ! refitLock( this, key, next ).ok ) return null;
 		this.money -= next.cost;
 		this.upgrades[ key ] = next.index;
 		this.stashBoatGear();
@@ -321,7 +325,7 @@ export class GameState {
 	toJSON() {
 
 		this.stashBoatGear();
-		return { v: 1, money: this.money, earned: this.earned, furthest: this.furthest, boatGear: this.boatGear, inventory: this.inventory, log: this.log, upgrades: this.upgrades, fuel: this.fuel, nextId: this._nextId, hull: this.hull, boat: this.boat, boats: this.boats, diving: this.diving, career: this.career };
+		return { v: 1, econ: ECON, money: this.money, earned: this.earned, furthest: this.furthest, boatGear: this.boatGear, inventory: this.inventory, log: this.log, upgrades: this.upgrades, fuel: this.fuel, nextId: this._nextId, hull: this.hull, boat: this.boat, boats: this.boats, diving: this.diving, career: this.career };
 
 	}
 
@@ -347,6 +351,13 @@ export class GameState {
 			maps: Array.isArray( dv.maps ) ? dv.maps.filter( ( m ) => m && [ m.x, m.y, m.z, m.tier ].every( Number.isFinite ) ).slice( 0, 6 ) : [],
 		};
 		this.career = readCareer( d.career );
+		if ( ! ( d.econ >= ECON ) ) {
+
+			// before the economy pass: three times the tanks now, and the ranks are further apart
+			if ( this.fuel !== null ) this.fuel *= 3;
+			this.career.rep = carryRep( this.career.rep );
+
+		}
 		this.boats = Array.isArray( d.boats ) ? [ 'lobster', ...d.boats.filter( ( b ) => BOATS[ b ] && b !== 'lobster' ) ] : [ 'lobster' ];
 		this.boat = this.boats.includes( d.boat ) ? d.boat : 'lobster';
 		// each boat's own gear; a save from before 1.11 had one set for every boat: each boat you own keeps it
@@ -390,13 +401,17 @@ export class GameState {
 
 	}
 
-	// a job failed or given up: reputation lost (never below none)
-	jobFailed( rep ) {
+	// a job failed or given up: reputation lost (never below none) and a fee (as much of it as you have); returns
+	// the fee paid
+	jobFailed( rep, fee = 0 ) {
 
+		const paid = Math.max( 0, Math.min( fee, this.money ) );
+		this.money -= paid;
 		this.career.rep = Math.max( 0, this.career.rep - rep );
 		this.career.failed += 1;
 		this.save();
 		this.emit();
+		return paid;
 
 	}
 

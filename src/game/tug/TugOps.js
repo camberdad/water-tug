@@ -33,6 +33,9 @@ export const BUMP_DMG = 9;
 // the bow is fendered for pushing (Towing.onBowFender): a firmer touch before it dents, and half the damage
 export const FENDER_FREE = 2.2;
 export const FENDER_DMG = 0.5;
+// the yard's fee for towing a sunk tug home and patching her up, by tier (the economy pass: was a fifth of your
+// money, which cost a broke skipper nothing and a rich one a fortune): a few minutes of her work
+export const TOW_IN_FEE = [ 0, 2000, 4000, 8000, 15000 ];
 
 export class TugOps {
 
@@ -391,9 +394,9 @@ export class TugOps {
 		bc.setInput( 0, 0, dt );
 		if ( this.deadT < 3 ) this.fx.smoulder( app.boat.group.localToWorld( _a.set( 0, 1.2, - 1 ) ), 1.2, dt );
 		if ( this.deadT < 4 ) return;
-		// the yard tows her in and patches her up, for a fifth of your money; any catch aboard is lost
+		// the yard tows her in and patches her up, for its fee (as much of it as you have); any catch aboard is lost
 		const s = this.state;
-		const fee = Math.round( s.money * 0.2 );
+		const fee = Math.max( 0, Math.min( s.money, TOW_IN_FEE[ s.stats.tier || 1 ] || TOW_IN_FEE[ 1 ] ) );
 		const lost = s.inventory.length;
 		s.money -= fee;
 		s.inventory = [];
